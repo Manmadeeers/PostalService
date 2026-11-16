@@ -1,0 +1,214 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import AppDataSource from '../src/database/data-source.js';
+import { AuthSessionSchema } from '../src/database/schemas/auth-session.schema.js';
+import { UserSchema } from '../src/database/schemas/user.schema.js';
+import { createApp } from '../src/app.js';
+import { environment } from '../src/config/environment.js';
+import type {
+  MailService,
+  SendMailInput,
+} from '../src/modules/mail/mail.service.js';
+
+interface AuthResponse {
+  user: { id: string; email: string; emailVerified: boolean };
+  accessToken: string;
+  refreshToken: string;
+  tokenType: 'Bearer';
+  expiresIn: number;
+}
+
+describe('authentication workflow', () => {
+  const email = `auth-${randomUUID()}@example.com`;
+  const password = 'correct horse battery staple';
+  const changedPassword = 'changed correct horse battery staple';
+  const resetPassword = 'reset correct horse battery staple';
+  const sentMail: SendMailInput[] = [];
+  const mailService: MailService = {
+    async send(input) {
+      sentMail.push(input);
+    },
+  };
+
+  beforeAll(async () => {
+    await AppDataSource.initialize();
+    await AppDataSource.runMigrations();
+  });
+
+  afterAll(async () => {
+    await AppDataSource.getRepository(UserSchema).delete({ email });
+    await AppDataSource.destroy();
+  });
+
+  it('registers, verifies, authenticates, and secures password recovery', async () => {
+    const app = createApp({
+      dataSource: AppDataSource,
+      environment,
+      mailService,
+    });
+
+    await request(app)
+      .post('/auth/register')
+      .send({ email: 'invalid', password: 'short' })
+      .expect(400);
+
+    const registration = await request(app)
+      .post('/auth/register')
+      .send({ email: `  ${email.toUpperCase()}  `, password })
+      .expect(201);
+
+    expect(registration.body.user).toMatchObject({
+      email,
+      emailVerified: false,
+    });
+    expect(registration.body).not.toHaveProperty('accessToken');
+    expect(sentMail).toHaveLength(1);
+
+    const storedUser = await AppDataSource.getRepository(UserSchema)
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.email = :email', { email })
+      .getOneOrFail();
+    expect(storedUser.passwordHash).toMatch(/^\$scrypt\$/);
+    expect(storedUser.passwordHash).not.toContain(password);
+    expect(
+      await AppDataSource.getRepository(AuthSessionSchema).countBy({
+        userId: storedUser.id,
+      }),
+    ).toBe(0);
+
+    await request(app)
+      .post('/auth/register')
+      .send({ email, password })
+      .expect(409);
+
+    await request(app)
+      .post('/auth/login')
+      .send({ email, password })
+      .expect(403);
+
+    const initialVerificationToken = getToken(sentMail[0]!, 'token');
+    const unknownVerificationResend = await request(app)
+      .post('/auth/resend-verification-email')
+      .send({ email: `missing-${randomUUID()}@example.com` })
+      .expect(202);
+    const verificationResend = await request(app)
+      .post('/auth/resend-verification-email')
+      .send({ email })
+      .expect(202);
+    expect(verificationResend.body).toEqual(unknownVerificationResend.body);
+    expect(sentMail).toHaveLength(2);
+
+    const verificationToken = getToken(sentMail[1]!, 'token');
+    expect(verificationToken).not.toBe(initialVerificationToken);
+    await request(app)
+      .post('/auth/confirm-email')
+      .send({ token: initialVerificationToken })
+      .expect(400);
+    await request(app)
+      .post('/auth/confirm-email')
+      .send({ token: verificationToken })
+      .expect(200, { message: 'Email confirmed' });
+
+    const firstLogin = await request(app)
+      .post('/auth/login')
+      .send({ email, password })
+      .expect(200);
+    const firstAuthentication = firstLogin.body as AuthResponse;
+
+    const me = await request(app)
+      .get('/users/me')
+      .set('Authorization', `Bearer ${firstAuthentication.accessToken}`)
+      .expect(200);
+    expect(me.body).toEqual(firstAuthentication.user);
+
+    const refreshed = await request(app)
+      .post('/auth/refresh-token')
+      .send({ refreshToken: firstAuthentication.refreshToken })
+      .expect(200);
+    const refreshedAuthentication = refreshed.body as AuthResponse;
+    expect(refreshedAuthentication.refreshToken).not.toBe(
+      firstAuthentication.refreshToken,
+    );
+
+    await request(app)
+      .post('/auth/refresh-token')
+      .send({ refreshToken: firstAuthentication.refreshToken })
+      .expect(401);
+
+    const otherLogin = await request(app)
+      .post('/auth/login')
+      .send({ email, password })
+      .expect(200);
+    const otherAuthentication = otherLogin.body as AuthResponse;
+
+    await request(app)
+      .post('/auth/change-password')
+      .set('Authorization', `Bearer ${refreshedAuthentication.accessToken}`)
+      .send({ currentPassword: password, newPassword: changedPassword })
+      .expect(200, { message: 'Password changed successfully' });
+
+    await request(app)
+      .get('/users/me')
+      .set('Authorization', `Bearer ${otherAuthentication.accessToken}`)
+      .expect(401);
+
+    await request(app)
+      .post('/auth/login')
+      .send({ email, password })
+      .expect(401);
+    await request(app)
+      .post('/auth/login')
+      .send({ email, password: changedPassword })
+      .expect(200);
+
+    const unknownRecovery = await request(app)
+      .post('/auth/forgot-password')
+      .send({ email: `missing-${randomUUID()}@example.com` })
+      .expect(202);
+    const recovery = await request(app)
+      .post('/auth/forgot-password')
+      .send({ email })
+      .expect(202);
+    expect(recovery.body).toEqual(unknownRecovery.body);
+
+    const resetToken = getToken(sentMail.at(-1)!, 'token');
+    await request(app)
+      .post('/auth/reset-password')
+      .send({ token: resetToken, newPassword: resetPassword })
+      .expect(200, { message: 'Password reset successfully' });
+
+    await request(app)
+      .post('/auth/reset-password')
+      .send({ token: resetToken, newPassword: resetPassword })
+      .expect(400);
+
+    await request(app)
+      .post('/auth/login')
+      .send({ email, password: changedPassword })
+      .expect(401);
+    const finalLogin = await request(app)
+      .post('/auth/login')
+      .send({ email, password: resetPassword })
+      .expect(200);
+    const finalAuthentication = finalLogin.body as AuthResponse;
+
+    await request(app)
+      .post('/auth/logout')
+      .set('Authorization', `Bearer ${finalAuthentication.accessToken}`)
+      .expect(200, { message: 'Logged out' });
+    await request(app)
+      .get('/users/me')
+      .set('Authorization', `Bearer ${finalAuthentication.accessToken}`)
+      .expect(401);
+  });
+});
+
+function getToken(message: SendMailInput, parameter: string): string {
+  const url = message.text.match(/https?:\/\/\S+$/)?.[0];
+  const token = url ? new URL(url).searchParams.get(parameter) : null;
+  if (!token) {
+    throw new Error(`No ${parameter} was present in the email`);
+  }
+  return token;
+}

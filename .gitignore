@@ -1,0 +1,16 @@
+# Local environment files may contain secrets.
+.env
+.env.*
+!.env.example
+
+# Node.js dependencies and generated output.
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
+# Editor and operating-system files.
+.idea/
+.vscode/
+.DS_Store
