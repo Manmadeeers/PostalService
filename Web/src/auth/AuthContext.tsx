@@ -7,15 +7,16 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from 'react';
+} from "react";
 import {
   ApiError,
   apiRequest,
   type AuthenticationResult,
+  type ProfileUpdate,
   type User,
-} from '../lib/api';
+} from "../lib/api";
 
-const STORAGE_KEY = 'postal-service.session';
+const STORAGE_KEY = "postal-service.session";
 
 interface StoredSession extends AuthenticationResult {
   expiresAt: number;
@@ -26,6 +27,7 @@ interface AuthContextValue {
   isReady: boolean;
   login(email: string, password: string): Promise<void>;
   logout(): Promise<void>;
+  updateProfile(profile: ProfileUpdate): Promise<User>;
   authRequest<T>(path: string, init?: RequestInit): Promise<T>;
 }
 
@@ -46,7 +48,9 @@ function toStoredSession(result: AuthenticationResult): StoredSession {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSessionState] = useState<StoredSession | null>(readStoredSession);
+  const [session, setSessionState] = useState<StoredSession | null>(
+    readStoredSession,
+  );
   const [isReady, setIsReady] = useState(false);
   const sessionRef = useRef(session);
   const refreshPromise = useRef<Promise<StoredSession> | null>(null);
@@ -64,12 +68,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (refreshPromise.current) return refreshPromise.current;
     const current = sessionRef.current;
-    if (!current) throw new ApiError('Authentication required', 401);
+    if (!current) throw new ApiError("Authentication required", 401);
 
-    refreshPromise.current = apiRequest<AuthenticationResult>('/auth/refresh-token', {
-      method: 'POST',
-      body: JSON.stringify({ refreshToken: current.refreshToken }),
-    })
+    refreshPromise.current = apiRequest<AuthenticationResult>(
+      "/auth/refresh-token",
+      {
+        method: "POST",
+        body: JSON.stringify({ refreshToken: current.refreshToken }),
+      },
+    )
       .then((result) => {
         const next = toStoredSession(result);
         setSession(next);
@@ -89,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const authRequest = useCallback(
     async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
       let current = sessionRef.current;
-      if (!current) throw new ApiError('Authentication required', 401);
+      if (!current) throw new ApiError("Authentication required", 401);
 
       if (current.expiresAt <= Date.now() + 15_000) {
         current = await refresh();
@@ -117,8 +124,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const result = await apiRequest<AuthenticationResult>('/auth/login', {
-        method: 'POST',
+      const result = await apiRequest<AuthenticationResult>("/auth/login", {
+        method: "POST",
         body: JSON.stringify({ email, password }),
       });
       setSession(toStoredSession(result));
@@ -129,12 +136,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       if (sessionRef.current) {
-        await authRequest<{ message: string }>('/auth/logout', { method: 'POST' });
+        await authRequest<{ message: string }>("/auth/logout", {
+          method: "POST",
+        });
       }
     } finally {
       setSession(null);
     }
   }, [authRequest, setSession]);
+
+  const updateProfile = useCallback(
+    async (profile: ProfileUpdate) => {
+      const user = await authRequest<User>("/users/me", {
+        method: "PATCH",
+        body: JSON.stringify(profile),
+      });
+      const active = sessionRef.current;
+      if (active) setSession({ ...active, user });
+      return user;
+    },
+    [authRequest, setSession],
+  );
 
   useEffect(() => {
     const bootstrap = async () => {
@@ -144,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        const user = await authRequest<User>('/users/me');
+        const user = await authRequest<User>("/users/me");
         const active = sessionRef.current;
         if (active) setSession({ ...active, user });
       } catch {
@@ -157,8 +179,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [authRequest, setSession]);
 
   const value = useMemo(
-    () => ({ user: session?.user ?? null, isReady, login, logout, authRequest }),
-    [session, isReady, login, logout, authRequest],
+    () => ({
+      user: session?.user ?? null,
+      isReady,
+      login,
+      logout,
+      updateProfile,
+      authRequest,
+    }),
+    [session, isReady, login, logout, updateProfile, authRequest],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -166,6 +195,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const value = useContext(AuthContext);
-  if (!value) throw new Error('useAuth must be used inside AuthProvider');
+  if (!value) throw new Error("useAuth must be used inside AuthProvider");
   return value;
 }

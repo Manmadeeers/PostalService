@@ -34,11 +34,34 @@ repository root `.env`; `.env.example` documents every required value.
 | `POST` | `/auth/forgot-password` | No | Send a one-time password-reset link |
 | `POST` | `/auth/reset-password` | No | Reset password and revoke all sessions |
 | `GET` | `/users/me` | Bearer token | Return the current user |
+| `PATCH` | `/users/me` | Bearer token | Update the current user's profile |
 | `GET` | `/health` | No | Check API and database health |
 
 Passwords are hashed with scrypt. Refresh, verification, and password-reset
 tokens are stored as SHA-256 hashes; plaintext token values only appear in the
 response that issued them or in the corresponding email.
+
+## Roles
+
+Every user has either the `client` or `admin` role. Registration always creates
+a client account, regardless of additional fields sent by the caller. Protected
+routes should authenticate the request first and then use `requireRole(...)` or
+`requireAdmin` from `src/middleware/authorize.ts`.
+
+Roles are loaded from PostgreSQL for every authenticated request instead of
+being trusted from the access token, so role changes take effect immediately.
+To bootstrap an administrator, first register and verify the account, then run:
+
+```bash
+npm run user:promote-admin -- admin@example.com
+```
+
+## Profiles
+
+Every client and administrator can read their profile with `GET /users/me` and
+update `fullName`, `address`, or `phone` with `PATCH /users/me`. Supplying `null`
+clears a field. The verified email address and role are intentionally read-only
+through this endpoint; they use dedicated security and administration flows.
 
 ## Commands
 
@@ -49,4 +72,5 @@ npm test
 npm run migration:show
 npm run migration:run
 npm run migration:revert
+npm run user:promote-admin -- admin@example.com
 ```

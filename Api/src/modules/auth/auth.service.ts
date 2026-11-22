@@ -53,6 +53,10 @@ export class AuthService {
             email: input.email,
             passwordHash,
             emailVerifiedAt: null,
+            role: 'client',
+            fullName: input.fullName ?? null,
+            address: input.address ?? null,
+            phone: input.phone ?? null,
           });
           const verificationToken = await this.replaceVerificationToken(
             user.id,
@@ -443,6 +447,10 @@ export class AuthService {
       id: user.id,
       email: user.email,
       emailVerified: user.emailVerifiedAt !== null,
+      role: user.role,
+      fullName: user.fullName,
+      address: user.address,
+      phone: user.phone,
     };
   }
 

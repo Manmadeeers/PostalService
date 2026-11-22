@@ -1,6 +1,8 @@
 import { DataSource } from 'typeorm';
 import { environment } from '../config/environment.js';
 import { CreateAuthenticationSchema1794860000000 } from './migrations/202611160001-CreateAuthenticationSchema.js';
+import { AddUserRoles1795377708000 } from './migrations/1795377708000-AddUserRoles.js';
+import { AddUserProfiles1795379679000 } from './migrations/1795379679000-AddUserProfiles.js';
 import { AuthSessionSchema } from './schemas/auth-session.schema.js';
 import { EmailVerificationTokenSchema } from './schemas/email-verification-token.schema.js';
 import { PasswordResetTokenSchema } from './schemas/password-reset-token.schema.js';
@@ -17,7 +19,11 @@ const AppDataSource = new DataSource({
     EmailVerificationTokenSchema,
     PasswordResetTokenSchema,
   ],
-  migrations: [CreateAuthenticationSchema1794860000000],
+  migrations: [
+    CreateAuthenticationSchema1794860000000,
+    AddUserRoles1795377708000,
+    AddUserProfiles1795379679000,
+  ],
   migrationsTableName: 'typeorm_migrations',
   migrationsRun: false,
   migrationsTransactionMode: 'all',

@@ -11,7 +11,15 @@ import type {
 } from '../src/modules/mail/mail.service.js';
 
 interface AuthResponse {
-  user: { id: string; email: string; emailVerified: boolean };
+  user: {
+    id: string;
+    email: string;
+    emailVerified: boolean;
+    role: 'client' | 'admin';
+    fullName: string | null;
+    address: string | null;
+    phone: string | null;
+  };
   accessToken: string;
   refreshToken: string;
   tokenType: 'Bearer';
@@ -54,12 +62,23 @@ describe('authentication workflow', () => {
 
     const registration = await request(app)
       .post('/auth/register')
-      .send({ email: `  ${email.toUpperCase()}  `, password })
+      .send({
+        email: `  ${email.toUpperCase()}  `,
+        password,
+        role: 'admin',
+        fullName: '  Test Client  ',
+        address: '  1 Postal Street  ',
+        phone: '  +375290000000  ',
+      })
       .expect(201);
 
     expect(registration.body.user).toMatchObject({
       email,
       emailVerified: false,
+      role: 'client',
+      fullName: 'Test Client',
+      address: '1 Postal Street',
+      phone: '+375290000000',
     });
     expect(registration.body).not.toHaveProperty('accessToken');
     expect(sentMail).toHaveLength(1);
@@ -71,6 +90,7 @@ describe('authentication workflow', () => {
       .getOneOrFail();
     expect(storedUser.passwordHash).toMatch(/^\$scrypt\$/);
     expect(storedUser.passwordHash).not.toContain(password);
+    expect(storedUser.role).toBe('client');
     expect(
       await AppDataSource.getRepository(AuthSessionSchema).countBy({
         userId: storedUser.id,
@@ -121,6 +141,55 @@ describe('authentication workflow', () => {
       .set('Authorization', `Bearer ${firstAuthentication.accessToken}`)
       .expect(200);
     expect(me.body).toEqual(firstAuthentication.user);
+
+    const clientProfileUpdate = await request(app)
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${firstAuthentication.accessToken}`)
+      .send({
+        fullName: '  Updated Client  ',
+        address: '  2 Delivery Avenue  ',
+        phone: null,
+      })
+      .expect(200);
+    expect(clientProfileUpdate.body).toMatchObject({
+      role: 'client',
+      fullName: 'Updated Client',
+      address: '2 Delivery Avenue',
+      phone: null,
+    });
+    await request(app)
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${firstAuthentication.accessToken}`)
+      .send({})
+      .expect(400);
+
+    await AppDataSource.getRepository(UserSchema).update(
+      { id: storedUser.id },
+      { role: 'admin' },
+    );
+    const promotedMe = await request(app)
+      .get('/users/me')
+      .set('Authorization', `Bearer ${firstAuthentication.accessToken}`)
+      .expect(200);
+    expect(promotedMe.body.role).toBe('admin');
+
+    const adminProfileUpdate = await request(app)
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${firstAuthentication.accessToken}`)
+      .send({ fullName: 'Administrator', address: null })
+      .expect(200);
+    expect(adminProfileUpdate.body).toMatchObject({
+      role: 'admin',
+      fullName: 'Administrator',
+      address: null,
+    });
+
+    await expect(
+      AppDataSource.query('UPDATE users SET role = $1 WHERE id = $2', [
+        'operator',
+        storedUser.id,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
 
     const refreshed = await request(app)
       .post('/auth/refresh-token')

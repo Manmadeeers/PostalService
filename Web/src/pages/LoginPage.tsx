@@ -1,34 +1,36 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { useAuth } from '../auth/AuthContext';
-import { Button } from '../components/Button';
-import { FormFooter, FormHeader } from '../components/AuthShell';
-import { Feedback } from '../components/Feedback';
-import { FormField } from '../components/FormField';
-import { ApiError, getErrorMessage } from '../lib/api';
-import { AppLink, navigate } from '../lib/navigation';
+import { useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { Button } from "../components/Button";
+import { FormFooter, FormHeader } from "../components/AuthShell";
+import { Feedback } from "../components/Feedback";
+import { FormField } from "../components/FormField";
+import { ApiError, getErrorMessage } from "../lib/api";
+import { AppLink, navigate } from "../lib/navigation";
 
 export function LoginPage() {
   const { login, user } = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
   const [unverified, setUnverified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (user) navigate('/account', { replace: true });
+    if (user) navigate("/account", { replace: true });
   }, [user]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setError('');
+    setError("");
     setUnverified(false);
     setSubmitting(true);
     try {
       await login(email, password);
-      navigate('/account', { replace: true });
+      navigate("/account", { replace: true });
     } catch (caught) {
-      setUnverified(caught instanceof ApiError && caught.code === 'EMAIL_NOT_VERIFIED');
+      setUnverified(
+        caught instanceof ApiError && caught.code === "EMAIL_NOT_VERIFIED",
+      );
       setError(getErrorMessage(caught));
     } finally {
       setSubmitting(false);
@@ -48,7 +50,10 @@ export function LoginPage() {
           <Feedback tone="error">
             <p>{error}</p>
             {unverified && (
-              <AppLink to={`/verify-email?email=${encodeURIComponent(email)}`} className="inline-link">
+              <AppLink
+                to={`/verify-email?email=${encodeURIComponent(email)}`}
+                className="inline-link"
+              >
                 Send a new verification email
               </AppLink>
             )}
@@ -85,7 +90,8 @@ export function LoginPage() {
       </form>
 
       <FormFooter>
-        New to Postal Service? <AppLink to="/register">Create an account</AppLink>
+        New to Postal Service?{" "}
+        <AppLink to="/register">Create an account</AppLink>
       </FormFooter>
     </div>
   );

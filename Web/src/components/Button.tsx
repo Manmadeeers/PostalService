@@ -1,18 +1,18 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
   loading?: boolean;
-  variant?: 'primary' | 'secondary' | 'quiet';
+  variant?: "primary" | "secondary" | "quiet";
   fullWidth?: boolean;
 }
 
 export function Button({
   children,
   loading = false,
-  variant = 'primary',
+  variant = "primary",
   fullWidth = false,
-  className = '',
+  className = "",
   disabled,
   ...props
 }: ButtonProps) {
@@ -20,7 +20,7 @@ export function Button({
     <button
       {...props}
       disabled={disabled || loading}
-      className={`button button-${variant} ${fullWidth ? 'button-full' : ''} ${className}`}
+      className={`button button-${variant} ${fullWidth ? "button-full" : ""} ${className}`}
     >
       {loading && <span className="button-spinner" aria-hidden="true" />}
       <span>{children}</span>

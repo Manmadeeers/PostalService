@@ -7,6 +7,9 @@ const opaqueToken = z.string().min(32).max(128);
 export const registerSchema = z.object({
   email,
   password: strongPassword,
+  fullName: z.string().trim().min(1).max(200).optional(),
+  address: z.string().trim().min(1).max(500).optional(),
+  phone: z.string().trim().min(3).max(32).optional(),
 });
 
 export const loginSchema = z.object({

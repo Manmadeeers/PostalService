@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 export interface AppLocation {
   pathname: string;
@@ -11,12 +11,12 @@ function currentLocation(): AppLocation {
 
 export function navigate(to: string, options?: { replace?: boolean }) {
   if (options?.replace) {
-    window.history.replaceState({}, '', to);
+    window.history.replaceState({}, "", to);
   } else {
-    window.history.pushState({}, '', to);
+    window.history.pushState({}, "", to);
   }
-  window.dispatchEvent(new PopStateEvent('popstate'));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 export function useLocation(): AppLocation {
@@ -24,8 +24,8 @@ export function useLocation(): AppLocation {
 
   useEffect(() => {
     const onChange = () => setLocation(currentLocation());
-    window.addEventListener('popstate', onChange);
-    return () => window.removeEventListener('popstate', onChange);
+    window.addEventListener("popstate", onChange);
+    return () => window.removeEventListener("popstate", onChange);
   }, []);
 
   return location;

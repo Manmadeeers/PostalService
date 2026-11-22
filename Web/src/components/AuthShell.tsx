@@ -1,13 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { AppLink } from '../lib/navigation';
-import { MoonIcon, ShieldIcon, SunIcon } from './Icons';
+import { useEffect, useState, type ReactNode } from "react";
+import { AppLink } from "../lib/navigation";
+import { MoonIcon, ShieldIcon, SunIcon } from "./Icons";
 
-type Theme = 'light' | 'dark';
+type Theme = "light" | "dark";
 
 function getInitialTheme(): Theme {
-  const saved = localStorage.getItem('postal-service.theme');
-  if (saved === 'light' || saved === 'dark') return saved;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const saved = localStorage.getItem("postal-service.theme");
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
 }
 
 export function ThemeToggle() {
@@ -15,10 +17,10 @@ export function ThemeToggle() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('postal-service.theme', theme);
+    localStorage.setItem("postal-service.theme", theme);
   }, [theme]);
 
-  const next = theme === 'light' ? 'dark' : 'light';
+  const next = theme === "light" ? "dark" : "light";
   return (
     <button
       className="theme-toggle"
@@ -27,15 +29,21 @@ export function ThemeToggle() {
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
     >
-      <span className="theme-icon">{theme === 'light' ? <SunIcon /> : <MoonIcon />}</span>
-      <span>{theme === 'light' ? 'Light' : 'Dark'}</span>
+      <span className="theme-icon">
+        {theme === "light" ? <SunIcon /> : <MoonIcon />}
+      </span>
+      <span>{theme === "light" ? "Light" : "Dark"}</span>
     </button>
   );
 }
 
 export function PostalMark() {
   return (
-    <AppLink to="/login" className="postal-mark" aria-label="Postal Service home">
+    <AppLink
+      to="/login"
+      className="postal-mark"
+      aria-label="Postal Service home"
+    >
       <span className="postal-mark-icon" aria-hidden="true">
         <span className="postal-fold" />
       </span>
@@ -58,9 +66,14 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <aside className="auth-story" aria-label="Postal Service welcome">
           <div className="story-copy">
             <span className="eyebrow">Your deliveries, one secure place</span>
-            <h1>From our hands<br />to yours.</h1>
+            <h1>
+              From our hands
+              <br />
+              to yours.
+            </h1>
             <p>
-              Track parcels, manage deliveries and keep every important update close at hand.
+              Track parcels, manage deliveries and keep every important update
+              close at hand.
             </p>
           </div>
           <div className="route-line" aria-hidden="true">
@@ -72,7 +85,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </div>
           <div className="security-note">
             <ShieldIcon />
-            <span><strong>Protected access</strong>Secure sign-in and private account recovery.</span>
+            <span>
+              <strong>Protected access</strong>Secure sign-in and private
+              account recovery.
+            </span>
           </div>
         </aside>
         <section className="auth-panel">{children}</section>

@@ -1,0 +1,40 @@
+import type { NextFunction, Request, Response } from 'express';
+import { AppError } from '../src/lib/app-error.js';
+import { requireAdmin, requireRole } from '../src/middleware/authorize.js';
+
+const baseUser = {
+  id: '5d4c7f11-1aa3-4e23-b61f-12fd63bf8971',
+  email: 'user@example.com',
+  emailVerified: true,
+  sessionId: '8dadbe68-f0a1-40e3-bc12-b4174f4374ce',
+};
+
+describe('role authorization middleware', () => {
+  it('denies a client access to an admin-only resource', () => {
+    const next = vi.fn<NextFunction>();
+
+    requireAdmin(
+      { user: { ...baseUser, role: 'client' } } as Request,
+      {} as Response,
+      next,
+    );
+
+    expect(next).toHaveBeenCalledOnce();
+    expect(next.mock.calls[0]?.[0]).toMatchObject<AppError>({
+      statusCode: 403,
+      code: 'INSUFFICIENT_PERMISSIONS',
+    });
+  });
+
+  it('allows an administrator through an admin-only resource', () => {
+    const next = vi.fn<NextFunction>();
+
+    requireRole('admin')(
+      { user: { ...baseUser, role: 'admin' } } as Request,
+      {} as Response,
+      next,
+    );
+
+    expect(next).toHaveBeenCalledWith();
+  });
+});

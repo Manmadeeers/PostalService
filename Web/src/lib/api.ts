@@ -1,19 +1,28 @@
-const API_URL = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:3000').replace(
-  /\/$/,
-  '',
-);
+const API_URL = (
+  import.meta.env.VITE_API_URL ?? "http://127.0.0.1:3000"
+).replace(/\/$/, "");
 
 export interface User {
   id: string;
   email: string;
   emailVerified: boolean;
+  role: "client" | "admin";
+  fullName: string | null;
+  address: string | null;
+  phone: string | null;
+}
+
+export interface ProfileUpdate {
+  fullName?: string | null;
+  address?: string | null;
+  phone?: string | null;
 }
 
 export interface AuthenticationResult {
   user: User;
   accessToken: string;
   refreshToken: string;
-  tokenType: 'Bearer';
+  tokenType: "Bearer";
   expiresIn: number;
 }
 
@@ -31,7 +40,7 @@ export class ApiError extends Error {
     public readonly details?: unknown,
   ) {
     super(message);
-    this.name = 'ApiError';
+    this.name = "ApiError";
   }
 }
 
@@ -40,8 +49,8 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
   }
 
   let response: Response;
@@ -49,17 +58,18 @@ export async function apiRequest<T>(
     response = await fetch(`${API_URL}${path}`, { ...init, headers });
   } catch {
     throw new ApiError(
-      'We could not reach the Postal Service. Check your connection and try again.',
+      "We could not reach the Postal Service. Check your connection and try again.",
       0,
-      'NETWORK_ERROR',
+      "NETWORK_ERROR",
     );
   }
 
-  const body = (await response.json().catch(() => null)) as ErrorBody | T | null;
+  const body = (await response.json().catch(() => null)) as
+    ErrorBody | T | null;
   if (!response.ok) {
     const error = body as ErrorBody | null;
     throw new ApiError(
-      error?.message ?? 'Something went wrong. Please try again.',
+      error?.message ?? "Something went wrong. Please try again.",
       response.status,
       error?.code,
       error?.details,
@@ -71,5 +81,5 @@ export async function apiRequest<T>(
 export function getErrorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : 'Something went wrong. Please try again.';
+    : "Something went wrong. Please try again.";
 }
