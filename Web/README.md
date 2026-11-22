@@ -1,0 +1,39 @@
+# PostalService Web
+
+React and TypeScript client for the PostalService account workflow. It covers
+registration, email verification and resend, login, session refresh, logout,
+forgot/reset password, and authenticated password changes.
+
+## Local development
+
+The API must be running first. From the repository root:
+
+```bash
+cd Web
+npm install
+npm run dev
+```
+
+The app uses `http://127.0.0.1:3000` by default. To use another API origin,
+copy `.env.example` to `.env.local` and change `VITE_API_URL`.
+
+## Routes
+
+| Route | Purpose |
+| --- | --- |
+| `/login` | Sign in and handle unverified accounts |
+| `/register` | Create an account |
+| `/verify-email` | Verification instructions and resend form |
+| `/confirm-email?token=…` | Confirm an email from the mail link |
+| `/forgot-password` | Request a reset email |
+| `/reset-password?token=…` | Choose a new password |
+| `/account` | Protected account and password settings |
+
+## Commands
+
+```bash
+npm run dev
+npm run typecheck
+npm run build
+npm run preview
+```

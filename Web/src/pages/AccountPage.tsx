@@ -1,0 +1,109 @@
+import { useState, type FormEvent } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import { Button } from '../components/Button';
+import { Feedback } from '../components/Feedback';
+import { FormField } from '../components/FormField';
+import { PasswordChecklist } from '../components/PasswordChecklist';
+import { PostalMark, ThemeToggle } from '../components/AuthShell';
+import { CheckIcon, ShieldIcon, UserIcon } from '../components/Icons';
+import { getErrorMessage } from '../lib/api';
+import { navigate } from '../lib/navigation';
+
+export function AccountPage() {
+  const { user, logout, authRequest } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const changePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    if (newPassword.length < 12) {
+      setError('Choose a password with at least 12 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('The new passwords do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const result = await authRequest<{ message: string }>('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      setMessage(result.message);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const signOut = async () => {
+    setSigningOut(true);
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <main className="account-page">
+      <header className="account-header">
+        <PostalMark />
+        <div className="account-header-actions">
+          <ThemeToggle />
+          <Button variant="secondary" loading={signingOut} onClick={signOut}>Sign out</Button>
+        </div>
+      </header>
+      <div className="account-content">
+        <section className="account-hero">
+          <div>
+            <span className="eyebrow">Account center</span>
+            <h1>Good to see you.</h1>
+            <p>Manage your sign-in details and account security from one place.</p>
+          </div>
+          <div className="profile-ticket">
+            <span className="profile-avatar"><UserIcon /></span>
+            <span><small>Signed in as</small><strong>{user?.email}</strong></span>
+            <span className="verified-badge"><CheckIcon /> Verified</span>
+          </div>
+        </section>
+        <div className="account-grid">
+          <section className="settings-card">
+            <header className="settings-header">
+              <span className="settings-icon"><ShieldIcon /></span>
+              <div><span className="form-eyebrow">Security</span><h2>Change password</h2></div>
+            </header>
+            <p className="settings-description">Changing your password signs out every other active session. This device will stay signed in.</p>
+            <form className="auth-form" onSubmit={changePassword}>
+              {message && <Feedback tone="success">{message}</Feedback>}
+              {error && <Feedback tone="error">{error}</Feedback>}
+              <FormField label="Current password" icon="lock" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
+              <FormField label="New password" icon="lock" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+              <PasswordChecklist password={newPassword} />
+              <FormField label="Confirm new password" icon="lock" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} error={confirmPassword && confirmPassword !== newPassword ? 'Passwords do not match.' : undefined} required />
+              <Button type="submit" loading={submitting}>Update password</Button>
+            </form>
+          </section>
+          <aside className="account-aside">
+            <span className="form-eyebrow">Security tips</span>
+            <h3>Keep your account on the right route.</h3>
+            <ul>
+              <li>Use a unique password you don’t use elsewhere.</li>
+              <li>Never share verification or reset links.</li>
+              <li>Sign out on shared or public devices.</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </main>
+  );
+}
