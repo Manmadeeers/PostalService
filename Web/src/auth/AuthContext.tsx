@@ -10,8 +10,10 @@ import {
 } from "react";
 import {
   ApiError,
+  apiFileRequest,
   apiRequest,
   type AuthenticationResult,
+  type DownloadedFile,
   type ProfileUpdate,
   type User,
 } from "../lib/api";
@@ -28,6 +30,7 @@ interface AuthContextValue {
   login(email: string, password: string): Promise<void>;
   logout(): Promise<void>;
   updateProfile(profile: ProfileUpdate): Promise<User>;
+  download(path: string): Promise<DownloadedFile>;
   authRequest<T>(path: string, init?: RequestInit): Promise<T>;
 }
 
@@ -158,6 +161,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [authRequest, setSession],
   );
 
+  const download = useCallback(
+    async (path: string) => {
+      let current = sessionRef.current;
+      if (!current) throw new ApiError("Authentication required", 401);
+      if (current.expiresAt <= Date.now() + 15_000) current = await refresh();
+
+      try {
+        return await apiFileRequest(path, current.accessToken);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 401) throw error;
+        const renewed = await refresh();
+        return apiFileRequest(path, renewed.accessToken);
+      }
+    },
+    [refresh],
+  );
+
   useEffect(() => {
     const bootstrap = async () => {
       const current = sessionRef.current;
@@ -185,9 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       updateProfile,
+      download,
       authRequest,
     }),
-    [session, isReady, login, logout, updateProfile, authRequest],
+    [session, isReady, login, logout, updateProfile, download, authRequest],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

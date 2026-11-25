@@ -7,8 +7,9 @@ import { PasswordChecklist } from "../components/PasswordChecklist";
 import { ProfileForm } from "../components/ProfileForm";
 import { PostalMark, ThemeToggle } from "../components/AuthShell";
 import { CheckIcon, EditIcon, ShieldIcon, UserIcon } from "../components/Icons";
+import { roleLabel } from "../admin/types";
 import { getErrorMessage } from "../lib/api";
-import { navigate } from "../lib/navigation";
+import { AppLink, navigate } from "../lib/navigation";
 
 export function AccountPage() {
   const { user, logout, updateProfile, authRequest } = useAuth();
@@ -63,6 +64,11 @@ export function AccountPage() {
       <header className="account-header">
         <PostalMark />
         <div className="account-header-actions">
+          {user?.role === "admin" && (
+            <AppLink to="/admin" className="button button-primary">
+              Admin workspace
+            </AppLink>
+          )}
           <ThemeToggle />
           <Button variant="secondary" loading={signingOut} onClick={signOut}>
             Sign out
@@ -92,7 +98,7 @@ export function AccountPage() {
             </span>
             <div className="profile-badges">
               <span className="role-badge">
-                {user?.role === "admin" ? "Administrator" : "Client"}
+                {user ? roleLabel(user.role) : "Client"}
               </span>
               <span className="verified-badge">
                 <CheckIcon /> Verified
@@ -120,7 +126,7 @@ export function AccountPage() {
                 <div>
                   <span>Account role</span>
                   <strong>
-                    {user?.role === "admin" ? "Administrator" : "Client"}
+                  {user ? roleLabel(user.role) : "Client"}
                   </strong>
                 </div>
               </div>

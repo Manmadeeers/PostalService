@@ -451,6 +451,7 @@ export class AuthService {
       fullName: user.fullName,
       address: user.address,
       phone: user.phone,
+      officeId: user.officeId,
     };
   }
 

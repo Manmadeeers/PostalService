@@ -8,6 +8,7 @@ export interface AuthenticatedUser {
   fullName: string | null;
   address: string | null;
   phone: string | null;
+  officeId: string | null;
 }
 
 export interface RequestUser extends AuthenticatedUser {

@@ -3,6 +3,7 @@ import { useAuth } from "./auth/AuthContext";
 import { AuthShell, FormHeader } from "./components/AuthShell";
 import { AppLink, navigate, useLocation } from "./lib/navigation";
 import { AccountPage } from "./pages/AccountPage";
+import { AdminPage } from "./pages/AdminPage";
 import { ConfirmEmailPage } from "./pages/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -17,6 +18,17 @@ function ProtectedAccount() {
   }, [isReady, user]);
   if (!isReady || !user) return <LoadingScreen />;
   return <AccountPage />;
+}
+
+function ProtectedAdmin() {
+  const { user, isReady } = useAuth();
+  useEffect(() => {
+    if (isReady && !user) navigate("/login", { replace: true });
+    else if (isReady && user?.role !== "admin")
+      navigate("/account", { replace: true });
+  }, [isReady, user]);
+  if (!isReady || !user || user.role !== "admin") return <LoadingScreen />;
+  return <AdminPage />;
 }
 
 function LoadingScreen() {
@@ -48,6 +60,7 @@ export function App() {
   const location = useLocation();
 
   if (location.pathname === "/account") return <ProtectedAccount />;
+  if (location.pathname === "/admin") return <ProtectedAdmin />;
 
   let page;
   switch (location.pathname) {

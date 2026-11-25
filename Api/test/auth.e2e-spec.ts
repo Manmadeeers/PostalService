@@ -5,6 +5,7 @@ import { AuthSessionSchema } from '../src/database/schemas/auth-session.schema.j
 import { UserSchema } from '../src/database/schemas/user.schema.js';
 import { createApp } from '../src/app.js';
 import { environment } from '../src/config/environment.js';
+import { hashPassword } from '../src/lib/password.js';
 import type {
   MailService,
   SendMailInput,
@@ -186,7 +187,7 @@ describe('authentication workflow', () => {
 
     await expect(
       AppDataSource.query('UPDATE users SET role = $1 WHERE id = $2', [
-        'operator',
+        'dispatcher',
         storedUser.id,
       ]),
     ).rejects.toMatchObject({ code: '23514' });
@@ -270,6 +271,87 @@ describe('authentication workflow', () => {
       .get('/users/me')
       .set('Authorization', `Bearer ${finalAuthentication.accessToken}`)
       .expect(401);
+  });
+
+  it('lets administrators manage users, offices, and reports', async () => {
+    const app = createApp({ dataSource: AppDataSource, environment, mailService });
+    const managedEmail = `managed-${randomUUID()}@example.com`;
+    const managedUser = await AppDataSource.getRepository(UserSchema).save({
+      email: managedEmail,
+      passwordHash: await hashPassword('managed account password'),
+      emailVerifiedAt: new Date(),
+      role: 'client',
+      fullName: 'Managed Client',
+      address: null,
+      phone: null,
+      officeId: null,
+    });
+
+    const adminLogin = await request(app)
+      .post('/auth/login')
+      .send({ email, password: resetPassword })
+      .expect(200);
+    const admin = adminLogin.body as AuthResponse;
+    const authorization = `Bearer ${admin.accessToken}`;
+
+    const createdOffice = await request(app)
+      .post('/admin/offices')
+      .set('Authorization', authorization)
+      .send({
+        postIndex: `OFF-${randomUUID().slice(0, 8)}`,
+        address: '10 Admin Route',
+        phone: '+375290000001',
+      })
+      .expect(201);
+    const officeId = createdOffice.body.office.id as string;
+
+    const listed = await request(app)
+      .get(`/admin/users?email=${encodeURIComponent(managedEmail)}`)
+      .set('Authorization', authorization)
+      .expect(200);
+    expect(listed.body.users).toHaveLength(1);
+
+    await request(app)
+      .patch(`/admin/users/${managedUser.id}/role`)
+      .set('Authorization', authorization)
+      .send({ role: 'operator' })
+      .expect(200);
+    const assigned = await request(app)
+      .patch(`/admin/users/${managedUser.id}/office`)
+      .set('Authorization', authorization)
+      .send({ officeId })
+      .expect(200);
+    expect(assigned.body.user).toMatchObject({
+      role: 'operator',
+      officeId,
+    });
+
+    await request(app)
+      .patch(`/admin/users/${admin.user.id}/role`)
+      .set('Authorization', authorization)
+      .send({ role: 'client' })
+      .expect(400);
+
+    const csv = await request(app)
+      .get('/admin/reports/export?format=csv')
+      .set('Authorization', authorization)
+      .expect('Content-Type', /text\/csv/)
+      .expect(200);
+    expect(csv.text).toContain('Managed Client');
+
+    await request(app)
+      .patch(`/admin/users/${managedUser.id}/role`)
+      .set('Authorization', authorization)
+      .send({ role: 'client' })
+      .expect(200);
+    await request(app)
+      .delete(`/admin/users/${managedUser.id}`)
+      .set('Authorization', authorization)
+      .expect(200);
+    await request(app)
+      .delete(`/admin/offices/${officeId}`)
+      .set('Authorization', authorization)
+      .expect(200);
   });
 });
 

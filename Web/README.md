@@ -29,6 +29,7 @@ copy `.env.example` to `.env.local` and change `VITE_API_URL`.
 | `/forgot-password`        | Request a reset email                     |
 | `/reset-password?token=…` | Choose a new password                     |
 | `/account`                | Protected profile and password settings   |
+| `/admin`                  | Admin-only users, offices, and reports    |
 
 ## Commands
 

@@ -10,6 +10,7 @@ import type { Environment } from './config/environment.js';
 import { AppError } from './lib/app-error.js';
 import { asyncHandler } from './lib/async-handler.js';
 import { createAuthRouter } from './modules/auth/auth.router.js';
+import { createAdminRouter } from './modules/admin/admin.router.js';
 import { createCurrentUserRouter } from './modules/auth/current-user.router.js';
 import type { MailService } from './modules/mail/mail.service.js';
 
@@ -50,6 +51,10 @@ export function createApp(dependencies: ApplicationDependencies): Express {
   app.use(
     '/users',
     createCurrentUserRouter(dependencies.dataSource, dependencies.environment),
+  );
+  app.use(
+    '/admin',
+    createAdminRouter(dependencies.dataSource, dependencies.environment),
   );
 
   const notFoundHandler: RequestHandler = (_request, _response, next) => {

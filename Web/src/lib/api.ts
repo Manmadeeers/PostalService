@@ -6,10 +6,18 @@ export interface User {
   id: string;
   email: string;
   emailVerified: boolean;
-  role: "client" | "admin";
+  role: UserRole;
   fullName: string | null;
   address: string | null;
   phone: string | null;
+  officeId: string | null;
+}
+
+export type UserRole = "client" | "operator" | "support" | "admin";
+
+export interface DownloadedFile {
+  blob: Blob;
+  contentDisposition: string | null;
 }
 
 export interface ProfileUpdate {
@@ -76,6 +84,39 @@ export async function apiRequest<T>(
     );
   }
   return body as T;
+}
+
+export async function apiFileRequest(
+  path: string,
+  accessToken: string,
+): Promise<DownloadedFile> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+  } catch {
+    throw new ApiError(
+      "We could not reach the Postal Service. Check your connection and try again.",
+      0,
+      "NETWORK_ERROR",
+    );
+  }
+
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as ErrorBody | null;
+    throw new ApiError(
+      error?.message ?? "The file could not be downloaded.",
+      response.status,
+      error?.code,
+      error?.details,
+    );
+  }
+
+  return {
+    blob: await response.blob(),
+    contentDisposition: response.headers.get("Content-Disposition"),
+  };
 }
 
 export function getErrorMessage(error: unknown): string {

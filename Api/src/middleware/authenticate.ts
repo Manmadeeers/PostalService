@@ -84,6 +84,7 @@ export function createAuthenticationMiddleware(
       fullName: user.fullName,
       address: user.address,
       phone: user.phone,
+      officeId: user.officeId,
       sessionId: session.id,
     };
     next();

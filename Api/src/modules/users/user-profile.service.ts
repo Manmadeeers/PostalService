@@ -44,5 +44,6 @@ export function toUserProfile(user: User): AuthenticatedUser {
     fullName: user.fullName,
     address: user.address,
     phone: user.phone,
+    officeId: user.officeId,
   };
 }

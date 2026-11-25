@@ -33,6 +33,7 @@ export function createCurrentUserRouter(
       fullName: request.user.fullName,
       address: request.user.address,
       phone: request.user.phone,
+      officeId: request.user.officeId,
     });
   });
 

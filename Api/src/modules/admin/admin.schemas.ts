@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import { USER_ROLES } from '../../database/schemas/user.schema.js';
+
+const trimmedNullable = (maximum: number, minimum = 1) =>
+  z.string().trim().min(minimum).max(maximum).nullable();
+
+export const userFiltersSchema = z.object({
+  role: z.enum(USER_ROLES).optional(),
+  email: z.string().trim().max(320).optional(),
+  name: z.string().trim().max(200).optional(),
+});
+
+export const idParamsSchema = z.object({ id: z.uuid() });
+
+export const userEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+});
+
+export const userPasswordSchema = z.object({
+  password: z.string().min(12).max(128),
+});
+
+export const userRoleSchema = z.object({ role: z.enum(USER_ROLES) });
+export const userOfficeSchema = z.object({ officeId: z.uuid().nullable() });
+
+export const officeFiltersSchema = z.object({
+  postIndex: z.string().trim().max(32).optional(),
+  address: z.string().trim().max(500).optional(),
+  phone: z.string().trim().max(32).optional(),
+});
+
+export const createOfficeSchema = z.object({
+  postIndex: z.string().trim().min(1).max(32),
+  address: z.string().trim().min(1).max(500),
+  phone: trimmedNullable(32, 3).optional(),
+});
+
+export const updateOfficeSchema = z
+  .object({
+    postIndex: z.string().trim().min(1).max(32).optional(),
+    address: z.string().trim().min(1).max(500).optional(),
+    phone: trimmedNullable(32, 3).optional(),
+  })
+  .refine(
+    ({ postIndex, address, phone }) =>
+      postIndex !== undefined || address !== undefined || phone !== undefined,
+    { message: 'At least one office field must be provided' },
+  );
+
+export const reportFormatSchema = z.object({
+  format: z.enum(['csv', 'pdf', 'xlsx']),
+});
+
+export type UserFilters = z.infer<typeof userFiltersSchema>;
+export type OfficeFilters = z.infer<typeof officeFiltersSchema>;
+export type CreateOfficeInput = z.infer<typeof createOfficeSchema>;
+export type UpdateOfficeInput = z.infer<typeof updateOfficeSchema>;
