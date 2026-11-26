@@ -80,6 +80,11 @@ export function createAuthenticationMiddleware(
       id: user.id,
       email: user.email,
       emailVerified: user.emailVerifiedAt !== null,
+      role: user.role,
+      fullName: user.fullName,
+      address: user.address,
+      phone: user.phone,
+      officeId: user.officeId,
       sessionId: session.id,
     };
     next();

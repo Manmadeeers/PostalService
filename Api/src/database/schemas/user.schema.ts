@@ -1,10 +1,18 @@
 import { EntitySchema } from 'typeorm';
 
+export const USER_ROLES = ['client', 'operator', 'support', 'admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
 export interface User {
   id: string;
   email: string;
   passwordHash: string;
   emailVerifiedAt: Date | null;
+  role: UserRole;
+  fullName: string | null;
+  address: string | null;
+  phone: string | null;
+  officeId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -30,6 +38,32 @@ export const UserSchema = new EntitySchema<User>({
     emailVerifiedAt: {
       name: 'email_verified_at',
       type: 'timestamptz',
+      nullable: true,
+    },
+    role: {
+      type: 'varchar',
+      length: 32,
+      default: 'client',
+    },
+    fullName: {
+      name: 'full_name',
+      type: 'varchar',
+      length: 200,
+      nullable: true,
+    },
+    address: {
+      type: 'varchar',
+      length: 500,
+      nullable: true,
+    },
+    phone: {
+      type: 'varchar',
+      length: 32,
+      nullable: true,
+    },
+    officeId: {
+      name: 'office_id',
+      type: 'uuid',
       nullable: true,
     },
     createdAt: {
