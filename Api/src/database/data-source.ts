@@ -4,6 +4,7 @@ import { CreateAuthenticationSchema1794860000000 } from './migrations/2026111600
 import { AddUserRoles1795377708000 } from './migrations/1795377708000-AddUserRoles.js';
 import { AddUserProfiles1795379679000 } from './migrations/1795379679000-AddUserProfiles.js';
 import { AddAdminOperations1795550000000 } from './migrations/1795550000000-AddAdminOperations.js';
+import { AddPostalItems1795650000000 } from './migrations/1795650000000-AddPostalItems.js';
 import { AuthSessionSchema } from './schemas/auth-session.schema.js';
 import { EmailVerificationTokenSchema } from './schemas/email-verification-token.schema.js';
 import { PasswordResetTokenSchema } from './schemas/password-reset-token.schema.js';
@@ -27,6 +28,7 @@ const AppDataSource = new DataSource({
     AddUserRoles1795377708000,
     AddUserProfiles1795379679000,
     AddAdminOperations1795550000000,
+    AddPostalItems1795650000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   migrationsRun: false,
