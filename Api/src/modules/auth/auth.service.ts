@@ -11,6 +11,7 @@ import type { Environment } from '../../config/environment.js';
 import { AuthSessionSchema } from '../../database/schemas/auth-session.schema.js';
 import { EmailVerificationTokenSchema } from '../../database/schemas/email-verification-token.schema.js';
 import { PasswordResetTokenSchema } from '../../database/schemas/password-reset-token.schema.js';
+import { PostalItemSchema } from '../../database/schemas/postal-item.schema.js';
 import { UserSchema, type User } from '../../database/schemas/user.schema.js';
 import { AppError } from '../../lib/app-error.js';
 import {
@@ -107,6 +108,13 @@ export class AuthService {
         throw this.invalidVerificationToken();
       }
 
+      const user = await manager
+        .getRepository(UserSchema)
+        .findOneBy({ id: verification.userId });
+      if (!user) {
+        throw this.invalidVerificationToken();
+      }
+
       const confirmedAt = new Date();
       await manager
         .getRepository(UserSchema)
@@ -114,6 +122,15 @@ export class AuthService {
       await manager
         .getRepository(EmailVerificationTokenSchema)
         .update({ id: verification.id }, { consumedAt: confirmedAt });
+      await manager
+        .createQueryBuilder()
+        .update(PostalItemSchema)
+        .set({ recipientUserId: user.id })
+        .where('"recipient_user_id" IS NULL')
+        .andWhere('LOWER("recipient_email") = LOWER(:email)', {
+          email: user.email,
+        })
+        .execute();
     });
 
     return { message: 'Email confirmed' as const };

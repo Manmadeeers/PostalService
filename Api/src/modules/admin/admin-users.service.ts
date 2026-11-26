@@ -1,5 +1,6 @@
 import { QueryFailedError, type DataSource, type EntityManager } from 'typeorm';
 import { AuthSessionSchema } from '../../database/schemas/auth-session.schema.js';
+import { PostalItemSchema } from '../../database/schemas/postal-item.schema.js';
 import {
   UserSchema,
   type User,
@@ -149,6 +150,16 @@ export class AdminUsersService {
       }
       if (user.role === 'admin') {
         await this.assertAnotherAdminExists(manager, user.id);
+      }
+      const sentPostalItems = await manager
+        .getRepository(PostalItemSchema)
+        .countBy({ senderId: user.id });
+      if (sentPostalItems > 0) {
+        throw new AppError(
+          400,
+          'Cannot delete a user who has sent postal items',
+          'USER_HAS_POSTAL_ITEMS',
+        );
       }
       await manager.getRepository(UserSchema).delete({ id: user.id });
     });

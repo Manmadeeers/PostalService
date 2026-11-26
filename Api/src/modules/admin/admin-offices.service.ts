@@ -3,6 +3,7 @@ import {
   PostOfficeSchema,
   type PostOffice,
 } from '../../database/schemas/post-office.schema.js';
+import { PostalItemSchema } from '../../database/schemas/postal-item.schema.js';
 import { UserSchema } from '../../database/schemas/user.schema.js';
 import { AppError } from '../../lib/app-error.js';
 import type {
@@ -81,6 +82,20 @@ export class AdminOfficesService {
           400,
           'Cannot delete a post office assigned to operators',
           'OFFICE_HAS_OPERATORS',
+        );
+      }
+      const linkedPostalItems = await manager
+        .getRepository(PostalItemSchema)
+        .createQueryBuilder('item')
+        .where('item.originOfficeId = :officeId', { officeId })
+        .orWhere('item.destinationOfficeId = :officeId', { officeId })
+        .orWhere('item.currentOfficeId = :officeId', { officeId })
+        .getCount();
+      if (linkedPostalItems > 0) {
+        throw new AppError(
+          400,
+          'Cannot delete a post office linked to postal items',
+          'OFFICE_HAS_POSTAL_ITEMS',
         );
       }
       await manager.getRepository(PostOfficeSchema).delete({ id: officeId });

@@ -9,6 +9,10 @@ import { AuthSessionSchema } from './schemas/auth-session.schema.js';
 import { EmailVerificationTokenSchema } from './schemas/email-verification-token.schema.js';
 import { PasswordResetTokenSchema } from './schemas/password-reset-token.schema.js';
 import { PostOfficeSchema } from './schemas/post-office.schema.js';
+import { PostalItemEventSchema } from './schemas/postal-item-event.schema.js';
+import { PostalItemStatusSchema } from './schemas/postal-item-status.schema.js';
+import { PostalItemTypeSchema } from './schemas/postal-item-type.schema.js';
+import { PostalItemSchema } from './schemas/postal-item.schema.js';
 import { UserSchema } from './schemas/user.schema.js';
 
 const AppDataSource = new DataSource({
@@ -22,6 +26,10 @@ const AppDataSource = new DataSource({
     EmailVerificationTokenSchema,
     PasswordResetTokenSchema,
     PostOfficeSchema,
+    PostalItemTypeSchema,
+    PostalItemStatusSchema,
+    PostalItemSchema,
+    PostalItemEventSchema,
   ],
   migrations: [
     CreateAuthenticationSchema1794860000000,
