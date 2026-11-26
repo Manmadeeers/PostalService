@@ -35,7 +35,7 @@ function LoadingScreen() {
   return (
     <main className="loading-screen">
       <div className="large-loader" />
-      <p>Preparing your route…</p>
+      <p>Loading…</p>
     </main>
   );
 }
@@ -43,10 +43,9 @@ function LoadingScreen() {
 function NotFoundPage() {
   return (
     <div className="form-card centered-card">
-      <span className="form-eyebrow">Route not found</span>
       <FormHeader
         eyebrow="404"
-        title="This address is off our route"
+        title="Page not found"
         description="The page may have moved, or the address may be incomplete."
       />
       <AppLink to="/login" className="button button-primary button-full">

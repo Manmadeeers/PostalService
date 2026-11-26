@@ -41,8 +41,8 @@ export function VerifyEmailPage({ search }: { search: string }) {
         <MailIcon />
       </div>
       <FormHeader
-        eyebrow="Almost there"
-        title="Check your inbox"
+        eyebrow="Email verification"
+        title="Check your email"
         description={
           initialEmail ? (
             <>
@@ -66,7 +66,7 @@ export function VerifyEmailPage({ search }: { search: string }) {
         {message && <Feedback tone="success">{message}</Feedback>}
         {error && <Feedback tone="error">{error}</Feedback>}
         <FormField
-          label="Need another link?"
+          label="Email address"
           icon="mail"
           type="email"
           placeholder="you@example.com"

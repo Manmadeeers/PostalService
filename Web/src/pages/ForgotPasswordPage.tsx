@@ -40,12 +40,12 @@ export function ForgotPasswordPage() {
           <MailIcon />
         </div>
         <FormHeader
-          eyebrow="Check your inbox"
-          title="Reset link requested"
+          eyebrow="Password reset"
+          title="Check your email"
           description={message}
         />
         <Feedback tone="info">
-          For your security, the link is time-limited and can only be used once.
+          The reset link is time-limited and can only be used once.
         </Feedback>
         <AppLink to="/login" className="button button-primary button-full">
           Back to sign in
@@ -60,9 +60,9 @@ export function ForgotPasswordPage() {
         <KeyIcon />
       </div>
       <FormHeader
-        eyebrow="Account recovery"
-        title="Forgot your password?"
-        description="Enter your account email and we’ll send you a secure link to choose a new password."
+        eyebrow="Password reset"
+        title="Reset your password"
+        description="Enter your account email to receive a reset link."
       />
       <form className="auth-form" onSubmit={submit}>
         {error && <Feedback tone="error">{error}</Feedback>}
@@ -81,7 +81,7 @@ export function ForgotPasswordPage() {
         </Button>
       </form>
       <FormFooter>
-        Remembered it? <AppLink to="/login">Back to sign in</AppLink>
+        <AppLink to="/login">Back to sign in</AppLink>
       </FormFooter>
     </div>
   );

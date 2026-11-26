@@ -78,15 +78,9 @@ export function AccountPage() {
       <div className="account-content">
         <section className="account-hero">
           <div>
-            <span className="eyebrow">Account center</span>
-            <h1>
-              {user?.fullName
-                ? `Good to see you, ${user.fullName.split(" ")[0]}.`
-                : "Good to see you."}
-            </h1>
-            <p>
-              Manage your sign-in details and account security from one place.
-            </p>
+            <span className="eyebrow">Account</span>
+            <h1>Account settings</h1>
+            <p>Update your profile details and password.</p>
           </div>
           <div className="profile-ticket">
             <span className="profile-avatar">
@@ -125,9 +119,7 @@ export function AccountPage() {
                 </div>
                 <div>
                   <span>Account role</span>
-                  <strong>
-                  {user ? roleLabel(user.role) : "Client"}
-                  </strong>
+                  <strong>{user ? roleLabel(user.role) : "Client"}</strong>
                 </div>
               </div>
               <p className="settings-description">
@@ -194,8 +186,8 @@ export function AccountPage() {
           </div>
           <aside className="account-aside">
             <div>
-              <span className="form-eyebrow">Profile snapshot</span>
-              <h3>Your details, ready for delivery.</h3>
+              <span className="form-eyebrow">Profile details</span>
+              <h3>Saved information</h3>
               <dl className="profile-summary">
                 <div>
                   <dt>Name</dt>

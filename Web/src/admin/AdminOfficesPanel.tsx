@@ -145,7 +145,7 @@ export function AdminOfficesPanel({
     <section className="admin-panel" aria-labelledby="admin-offices-title">
       <div className="admin-section-heading">
         <div>
-          <span className="form-eyebrow">Network administration</span>
+          <span className="form-eyebrow">Post office management</span>
           <h2 id="admin-offices-title">Post offices</h2>
           <p>Create locations and keep postal indexes, addresses, and contact numbers current.</p>
         </div>

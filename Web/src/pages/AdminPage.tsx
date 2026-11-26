@@ -5,7 +5,7 @@ import { AdminUsersPanel } from "../admin/AdminUsersPanel";
 import { useAuth } from "../auth/AuthContext";
 import { PostalMark, ThemeToggle } from "../components/AuthShell";
 import { Button } from "../components/Button";
-import { BuildingIcon, ReportIcon, UsersIcon } from "../components/Icons";
+import { BuildingIcon, ReportIcon, UserIcon, UsersIcon } from "../components/Icons";
 import { AppLink, navigate } from "../lib/navigation";
 
 type AdminModule = "users" | "offices" | "reports";
@@ -41,7 +41,7 @@ export function AdminPage() {
       <div className="admin-layout">
         <aside className="admin-sidebar">
           <div className="admin-sidebar-intro">
-            <span className="admin-crown">PS</span>
+            <span className="admin-crown"><UserIcon /></span>
             <div><small>Administrator</small><strong>{user?.fullName ?? user?.email}</strong></div>
           </div>
           <nav aria-label="Administrator modules">
@@ -56,15 +56,14 @@ export function AdminPage() {
             })}
           </nav>
           <div className="admin-sidebar-note">
-            <strong>Protected workspace</strong>
-            <p>Every operation requires a current administrator session.</p>
+            <strong>Administrator access</strong>
+            <p>These controls are available to administrators only.</p>
           </div>
         </aside>
 
         <div className="admin-main">
           <section className="admin-hero">
-            <div><span className="eyebrow">Administration</span><h1>Postal operations control.</h1><p>Manage the people and places that keep every route moving.</p></div>
-            <span className="admin-hero-stamp">ADMIN<br />ACCESS</span>
+            <div><span className="eyebrow">Administration</span><h1>Admin workspace</h1><p>Manage users, post offices, and reports.</p></div>
           </section>
           {active === "users" && user && <AdminUsersPanel currentUserId={user.id} request={authRequest} />}
           {active === "offices" && <AdminOfficesPanel request={authRequest} />}

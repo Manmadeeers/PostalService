@@ -38,9 +38,9 @@ export function ConfirmEmailPage({ search }: { search: string }) {
       {state === "loading" && (
         <>
           <FormHeader
-            eyebrow="One moment"
+            eyebrow="Email verification"
             title="Confirming your email"
-            description="We’re securely validating your verification link."
+            description="Please wait while the verification link is checked."
           />
           <div className="large-loader" aria-label="Confirming email" />
         </>
@@ -48,9 +48,9 @@ export function ConfirmEmailPage({ search }: { search: string }) {
       {state === "success" && (
         <>
           <FormHeader
-            eyebrow="Email confirmed"
-            title="You’re ready to go"
-            description="Your Postal Service account is active. Sign in to continue."
+            eyebrow="Email verification"
+            title="Email confirmed"
+            description="You can now sign in."
           />
           <AppLink to="/login" className="button button-primary button-full">
             Continue to sign in
@@ -60,8 +60,8 @@ export function ConfirmEmailPage({ search }: { search: string }) {
       {state === "error" && (
         <>
           <FormHeader
-            eyebrow="Link unavailable"
-            title="We couldn’t confirm your email"
+            eyebrow="Email verification"
+            title="Link unavailable"
             description="The link may have expired or already been replaced."
           />
           <Feedback tone="error">{error}</Feedback>

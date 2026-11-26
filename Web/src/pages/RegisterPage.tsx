@@ -59,9 +59,9 @@ export function RegisterPage() {
   return (
     <div className="form-card form-card-wide">
       <FormHeader
-        eyebrow="Start your route"
-        title="Create your account"
-        description="A few details are all we need. We’ll confirm your email before your first sign-in."
+        eyebrow="Account setup"
+        title="Create account"
+        description="Enter your details. You must verify your email before signing in."
       />
       <form className="auth-form" onSubmit={submit} noValidate>
         {error && <Feedback tone="error">{error}</Feedback>}
@@ -90,7 +90,7 @@ export function RegisterPage() {
           icon="lock"
           type="password"
           autoComplete="new-password"
-          placeholder="Create a secure password"
+          placeholder="Create a password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
@@ -134,10 +134,6 @@ export function RegisterPage() {
             hint="Phone and address are optional and editable from your profile."
           />
         </div>
-        <p className="terms-copy">
-          By creating an account, you agree to use Postal Service responsibly
-          and keep your access details private.
-        </p>
         <Button type="submit" fullWidth loading={submitting}>
           Create account
         </Button>

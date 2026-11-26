@@ -46,7 +46,7 @@ export function AdminReportsPanel({
     <section className="admin-panel" aria-labelledby="admin-reports-title">
       <div className="admin-section-heading">
         <div>
-          <span className="form-eyebrow">Operational overview</span>
+          <span className="form-eyebrow">Report exports</span>
           <h2 id="admin-reports-title">Reports</h2>
           <p>Export a current snapshot of users, roles, office assignments, and the postal network.</p>
         </div>
@@ -65,7 +65,7 @@ export function AdminReportsPanel({
         <article className="report-format-card">
           <span className="report-format-label">PDF</span>
           <h3>Portable report</h3>
-          <p>A compact administrative overview ready to save, print, or share internally.</p>
+          <p>A compact report for saving or printing.</p>
           <Button variant="secondary" loading={loading === "pdf"} disabled={Boolean(loading)} onClick={() => void exportReport("pdf")}>Download PDF</Button>
         </article>
         <article className="report-format-card">
