@@ -2061,6 +2061,27 @@ a.button:hover {
 .admin-create-card > .button {
   align-self: flex-start;
 }
+.admin-create-note {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.operator-filters {
+  grid-template-columns: repeat(2, minmax(180px, 1fr)) auto;
+}
+.operator-create-fields,
+.operator-card-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.operator-address-field {
+  grid-column: 1 / -1;
+}
+.operator-admin-card > .button:not(.button-danger) {
+  align-self: flex-start;
+}
 .report-format-grid,
 .report-content-grid {
   display: grid;
@@ -2126,7 +2147,7 @@ a.button:hover {
   }
   .admin-sidebar nav {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
   .admin-sidebar-note {
     display: none;
@@ -2135,6 +2156,8 @@ a.button:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .admin-create-fields,
+  .operator-create-fields,
+  .operator-card-fields,
   .report-format-grid,
   .report-content-grid {
     grid-template-columns: 1fr;
@@ -2192,6 +2215,9 @@ a.button:hover {
   .admin-card-grid,
   .admin-card-section {
     grid-template-columns: 1fr;
+  }
+  .operator-address-field {
+    grid-column: auto;
   }
   .admin-card-section .button {
     width: 100%;

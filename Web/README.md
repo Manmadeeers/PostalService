@@ -33,7 +33,7 @@ copy `.env.example` to `.env.local` and change `VITE_API_URL`.
 | `/postal-items`           | Client item creation, listing, and history |
 | `/operator`               | Operator office queue and item processing  |
 | `/tracking`               | Public tracking by tracking number        |
-| `/admin`                  | Admin-only users, offices, and reports    |
+| `/admin`                  | Admin-only users, operators, offices, and reports |
 
 ## Commands
 

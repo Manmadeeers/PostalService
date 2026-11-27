@@ -1,0 +1,490 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Button } from "../components/Button";
+import { Feedback } from "../components/Feedback";
+import { FormField } from "../components/FormField";
+import { SelectField } from "../components/SelectField";
+import { TextAreaField } from "../components/TextAreaField";
+import { getErrorMessage } from "../lib/api";
+import type { AdminUser, PostOffice } from "./types";
+
+interface OperatorValues {
+  email: string;
+  fullName: string;
+  address: string;
+  phone: string;
+  officeId: string;
+}
+
+interface OperatorDraft extends OperatorValues {
+  password: string;
+}
+
+const EMPTY_OPERATOR: OperatorDraft = {
+  email: "",
+  fullName: "",
+  address: "",
+  phone: "",
+  officeId: "",
+  password: "",
+};
+
+export function AdminOperatorsPanel({
+  request,
+}: {
+  request<T>(path: string, init?: RequestInit): Promise<T>;
+}) {
+  const [operators, setOperators] = useState<AdminUser[]>([]);
+  const [offices, setOffices] = useState<PostOffice[]>([]);
+  const [edits, setEdits] = useState<Record<string, OperatorValues>>({});
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState<OperatorDraft>(EMPTY_OPERATOR);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(
+    async (filters = { email, name }) => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = new URLSearchParams();
+        if (filters.email.trim()) params.set("email", filters.email.trim());
+        if (filters.name.trim()) params.set("name", filters.name.trim());
+        const query = params.size ? `?${params.toString()}` : "";
+        const [operatorResult, officeResult] = await Promise.all([
+          request<{ operators: AdminUser[] }>(`/admin/operators${query}`),
+          request<{ offices: PostOffice[] }>("/admin/offices"),
+        ]);
+        setOperators(operatorResult.operators);
+        setOffices(officeResult.offices);
+        setEdits({});
+        setPasswords({});
+      } catch (caught) {
+        setError(getErrorMessage(caught));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [email, name, request],
+  );
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const valuesFor = (operator: AdminUser): OperatorValues =>
+    edits[operator.id] ?? {
+      email: operator.email,
+      fullName: operator.fullName ?? "",
+      address: operator.address ?? "",
+      phone: operator.phone ?? "",
+      officeId: operator.officeId ?? "",
+    };
+
+  const setOperatorField = (
+    operator: AdminUser,
+    field: keyof OperatorValues,
+    value: string,
+  ) => {
+    setEdits((current) => ({
+      ...current,
+      [operator.id]: { ...valuesFor(operator), [field]: value },
+    }));
+    setMessage("");
+  };
+
+  const createOperator = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy("create");
+    setError("");
+    setMessage("");
+    try {
+      await request("/admin/operators", {
+        method: "POST",
+        body: JSON.stringify({
+          email: draft.email,
+          password: draft.password,
+          fullName: draft.fullName,
+          address: draft.address.trim() || null,
+          phone: draft.phone.trim() || null,
+          officeId: draft.officeId || null,
+        }),
+      });
+      setDraft(EMPTY_OPERATOR);
+      setMessage("Operator account created and ready to sign in.");
+      await load();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const saveOperator = async (operator: AdminUser) => {
+    const values = valuesFor(operator);
+    setBusy(`${operator.id}:save`);
+    setError("");
+    setMessage("");
+    try {
+      await request(`/admin/operators/${operator.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          email: values.email,
+          fullName: values.fullName,
+          address: values.address.trim() || null,
+          phone: values.phone.trim() || null,
+          officeId: values.officeId || null,
+        }),
+      });
+      setMessage(`${values.fullName} was updated.`);
+      await load();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const resetPassword = async (operator: AdminUser) => {
+    const password = passwords[operator.id] ?? "";
+    setBusy(`${operator.id}:password`);
+    setError("");
+    setMessage("");
+    try {
+      await request(`/admin/users/${operator.id}/password`, {
+        method: "PATCH",
+        body: JSON.stringify({ password }),
+      });
+      setPasswords((current) => ({ ...current, [operator.id]: "" }));
+      setMessage(
+        `Password reset for ${operator.fullName ?? operator.email}; active sessions were revoked.`,
+      );
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const deleteOperator = async (operator: AdminUser) => {
+    if (
+      !window.confirm(
+        `Delete operator ${operator.fullName ?? operator.email}? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(`${operator.id}:delete`);
+    setError("");
+    setMessage("");
+    try {
+      await request(`/admin/operators/${operator.id}`, { method: "DELETE" });
+      setMessage(`${operator.fullName ?? operator.email} was deleted.`);
+      await load();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const clearFilters = () => {
+    setEmail("");
+    setName("");
+    void load({ email: "", name: "" });
+  };
+
+  return (
+    <section className="admin-panel" aria-labelledby="admin-operators-title">
+      <div className="admin-section-heading">
+        <div>
+          <span className="form-eyebrow">Operator management</span>
+          <h2 id="admin-operators-title">Operators</h2>
+          <p>
+            Create operator accounts, maintain their details, and control
+            post-office assignments.
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          onClick={() => void load()}
+          loading={loading}
+        >
+          Refresh
+        </Button>
+      </div>
+
+      <form
+        className="admin-filters operator-filters"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void load();
+        }}
+      >
+        <FormField
+          label="Email contains"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="operator@example.com"
+        />
+        <FormField
+          label="Name contains"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Full name"
+        />
+        <div className="admin-filter-actions">
+          <Button type="submit">Apply filters</Button>
+          <Button type="button" variant="quiet" onClick={clearFilters}>
+            Clear
+          </Button>
+        </div>
+      </form>
+
+      {error && <Feedback tone="error">{error}</Feedback>}
+      {message && <Feedback tone="success">{message}</Feedback>}
+
+      <form className="admin-create-card" onSubmit={createOperator}>
+        <div className="admin-create-heading">
+          <span className="form-eyebrow">New employee account</span>
+          <h3>Add an operator</h3>
+          <p className="admin-create-note">
+            Admin-created operator emails are trusted immediately. Share the
+            temporary password securely.
+          </p>
+        </div>
+        <div className="operator-create-fields">
+          <FormField
+            label="Full name"
+            value={draft.fullName}
+            maxLength={200}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                fullName: event.target.value,
+              }))
+            }
+            required
+          />
+          <FormField
+            label="Email address"
+            type="email"
+            value={draft.email}
+            maxLength={320}
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, email: event.target.value }))
+            }
+            required
+          />
+          <FormField
+            label="Temporary password"
+            type="password"
+            autoComplete="new-password"
+            value={draft.password}
+            minLength={12}
+            maxLength={128}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                password: event.target.value,
+              }))
+            }
+            hint="12–128 characters"
+            required
+          />
+          <FormField
+            label="Phone number"
+            type="tel"
+            value={draft.phone}
+            maxLength={32}
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, phone: event.target.value }))
+            }
+            placeholder="Optional"
+          />
+          <SelectField
+            label="Assigned post office"
+            value={draft.officeId}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                officeId: event.target.value,
+              }))
+            }
+          >
+            <option value="">Not assigned</option>
+            {offices.map((office) => (
+              <option key={office.id} value={office.id}>
+                {office.postIndex} — {office.address}
+              </option>
+            ))}
+          </SelectField>
+          <TextAreaField
+            label="Address"
+            value={draft.address}
+            maxLength={500}
+            rows={2}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                address: event.target.value,
+              }))
+            }
+            placeholder="Optional"
+          />
+        </div>
+        <Button type="submit" loading={busy === "create"}>
+          Create operator
+        </Button>
+      </form>
+
+      {!loading && operators.length === 0 && (
+        <div className="admin-empty">No operators match these filters.</div>
+      )}
+      <div className="admin-card-grid">
+        {operators.map((operator) => {
+          const values = valuesFor(operator);
+          const password = passwords[operator.id] ?? "";
+          const dirty =
+            values.email.trim().toLowerCase() !== operator.email ||
+            values.fullName !== (operator.fullName ?? "") ||
+            values.address !== (operator.address ?? "") ||
+            values.phone !== (operator.phone ?? "") ||
+            values.officeId !== (operator.officeId ?? "");
+
+          return (
+            <article
+              className="admin-card operator-admin-card"
+              key={operator.id}
+            >
+              <header className="admin-card-header">
+                <div>
+                  <span className="admin-role admin-role-operator">
+                    Operator
+                  </span>
+                  <h3>{operator.fullName ?? "Unnamed operator"}</h3>
+                  <p>{operator.email}</p>
+                </div>
+              </header>
+              <div className="admin-card-meta">
+                <span>
+                  {operator.emailVerified ? "Verified email" : "Email pending"}
+                </span>
+                <span>
+                  {operator.officePostIndex
+                    ? `Office ${operator.officePostIndex}`
+                    : "No office assigned"}
+                </span>
+                <span>
+                  Joined {new Date(operator.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+
+              <div className="operator-card-fields">
+                <FormField
+                  label="Full name"
+                  value={values.fullName}
+                  maxLength={200}
+                  onChange={(event) =>
+                    setOperatorField(operator, "fullName", event.target.value)
+                  }
+                  required
+                />
+                <FormField
+                  label="Email address"
+                  type="email"
+                  value={values.email}
+                  maxLength={320}
+                  onChange={(event) =>
+                    setOperatorField(operator, "email", event.target.value)
+                  }
+                  required
+                />
+                <FormField
+                  label="Phone number"
+                  type="tel"
+                  value={values.phone}
+                  maxLength={32}
+                  onChange={(event) =>
+                    setOperatorField(operator, "phone", event.target.value)
+                  }
+                  placeholder="Not provided"
+                />
+                <SelectField
+                  label="Assigned post office"
+                  value={values.officeId}
+                  onChange={(event) =>
+                    setOperatorField(operator, "officeId", event.target.value)
+                  }
+                >
+                  <option value="">Not assigned</option>
+                  {offices.map((office) => (
+                    <option key={office.id} value={office.id}>
+                      {office.postIndex} — {office.address}
+                    </option>
+                  ))}
+                </SelectField>
+                <TextAreaField
+                  className="operator-address-field"
+                  label="Address"
+                  value={values.address}
+                  maxLength={500}
+                  rows={2}
+                  onChange={(event) =>
+                    setOperatorField(operator, "address", event.target.value)
+                  }
+                  placeholder="Not provided"
+                />
+              </div>
+              <Button
+                loading={busy === `${operator.id}:save`}
+                disabled={!dirty || !values.fullName.trim()}
+                onClick={() => void saveOperator(operator)}
+              >
+                Save operator
+              </Button>
+
+              <div className="admin-card-section">
+                <FormField
+                  label="New temporary password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  minLength={12}
+                  maxLength={128}
+                  onChange={(event) =>
+                    setPasswords((current) => ({
+                      ...current,
+                      [operator.id]: event.target.value,
+                    }))
+                  }
+                  placeholder="At least 12 characters"
+                />
+                <Button
+                  variant="secondary"
+                  loading={busy === `${operator.id}:password`}
+                  disabled={password.length < 12}
+                  onClick={() => void resetPassword(operator)}
+                >
+                  Reset password
+                </Button>
+              </div>
+
+              <Button
+                variant="danger"
+                fullWidth
+                loading={busy === `${operator.id}:delete`}
+                onClick={() => void deleteOperator(operator)}
+              >
+                Delete operator
+              </Button>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

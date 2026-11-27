@@ -1,17 +1,45 @@
 import { useState } from "react";
 import { AdminOfficesPanel } from "../admin/AdminOfficesPanel";
+import { AdminOperatorsPanel } from "../admin/AdminOperatorsPanel";
 import { AdminReportsPanel } from "../admin/AdminReportsPanel";
 import { AdminUsersPanel } from "../admin/AdminUsersPanel";
 import { useAuth } from "../auth/AuthContext";
 import { PortalHeader } from "../components/PortalHeader";
-import { BuildingIcon, ReportIcon, UserIcon, UsersIcon } from "../components/Icons";
+import {
+  BuildingIcon,
+  ReportIcon,
+  ShieldIcon,
+  UserIcon,
+  UsersIcon,
+} from "../components/Icons";
 
-type AdminModule = "users" | "offices" | "reports";
+type AdminModule = "users" | "operators" | "offices" | "reports";
 
 const modules = [
-  { id: "users" as const, label: "Users", description: "Accounts and access", icon: UsersIcon },
-  { id: "offices" as const, label: "Post offices", description: "Postal network", icon: BuildingIcon },
-  { id: "reports" as const, label: "Reports", description: "Administrative exports", icon: ReportIcon },
+  {
+    id: "users" as const,
+    label: "Users",
+    description: "Accounts and access",
+    icon: UsersIcon,
+  },
+  {
+    id: "operators" as const,
+    label: "Operators",
+    description: "Staff and assignments",
+    icon: ShieldIcon,
+  },
+  {
+    id: "offices" as const,
+    label: "Post offices",
+    description: "Postal network",
+    icon: BuildingIcon,
+  },
+  {
+    id: "reports" as const,
+    label: "Reports",
+    description: "Administrative exports",
+    icon: ReportIcon,
+  },
 ];
 
 export function AdminPage() {
@@ -28,16 +56,31 @@ export function AdminPage() {
       <div className="admin-layout">
         <aside className="admin-sidebar">
           <div className="admin-sidebar-intro">
-            <span className="admin-crown"><UserIcon /></span>
-            <div><small>Administrator</small><strong>{user?.fullName ?? user?.email}</strong></div>
+            <span className="admin-crown">
+              <UserIcon />
+            </span>
+            <div>
+              <small>Administrator</small>
+              <strong>{user?.fullName ?? user?.email}</strong>
+            </div>
           </div>
           <nav aria-label="Administrator modules">
             {modules.map((module) => {
               const Icon = module.icon;
               return (
-                <button className={`admin-nav-item ${active === module.id ? "active" : ""}`} type="button" key={module.id} onClick={() => setActive(module.id)}>
-                  <span><Icon /></span>
-                  <span><strong>{module.label}</strong><small>{module.description}</small></span>
+                <button
+                  className={`admin-nav-item ${active === module.id ? "active" : ""}`}
+                  type="button"
+                  key={module.id}
+                  onClick={() => setActive(module.id)}
+                >
+                  <span>
+                    <Icon />
+                  </span>
+                  <span>
+                    <strong>{module.label}</strong>
+                    <small>{module.description}</small>
+                  </span>
                 </button>
               );
             })}
@@ -50,9 +93,18 @@ export function AdminPage() {
 
         <div className="admin-main">
           <section className="admin-hero">
-            <div><span className="eyebrow">Administration</span><h1>Admin workspace</h1><p>Manage users, post offices, and reports.</p></div>
+            <div>
+              <span className="eyebrow">Administration</span>
+              <h1>Admin workspace</h1>
+              <p>Manage users, operators, post offices, and reports.</p>
+            </div>
           </section>
-          {active === "users" && user && <AdminUsersPanel currentUserId={user.id} request={authRequest} />}
+          {active === "users" && user && (
+            <AdminUsersPanel currentUserId={user.id} request={authRequest} />
+          )}
+          {active === "operators" && (
+            <AdminOperatorsPanel request={authRequest} />
+          )}
           {active === "offices" && <AdminOfficesPanel request={authRequest} />}
           {active === "reports" && <AdminReportsPanel download={download} />}
         </div>

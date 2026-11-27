@@ -274,8 +274,15 @@ describe('authentication workflow', () => {
   });
 
   it('lets administrators manage users, offices, and reports', async () => {
-    const app = createApp({ dataSource: AppDataSource, environment, mailService });
+    const app = createApp({
+      dataSource: AppDataSource,
+      environment,
+      mailService,
+    });
     const managedEmail = `managed-${randomUUID()}@example.com`;
+    const operatorEmail = `operator-${randomUUID()}@example.com`;
+    const updatedOperatorEmail = `updated-operator-${randomUUID()}@example.com`;
+    const operatorPassword = 'temporary operator password';
     const managedUser = await AppDataSource.getRepository(UserSchema).save({
       email: managedEmail,
       passwordHash: await hashPassword('managed account password'),
@@ -304,6 +311,61 @@ describe('authentication workflow', () => {
       })
       .expect(201);
     const officeId = createdOffice.body.office.id as string;
+
+    const createdOperator = await request(app)
+      .post('/admin/operators')
+      .set('Authorization', authorization)
+      .send({
+        email: operatorEmail,
+        password: operatorPassword,
+        fullName: 'Managed Operator',
+        address: '20 Admin Route',
+        phone: '+375290000002',
+        officeId,
+      })
+      .expect(201);
+    const operatorId = createdOperator.body.operator.id as string;
+    expect(createdOperator.body.operator).toMatchObject({
+      email: operatorEmail,
+      emailVerified: true,
+      role: 'operator',
+      fullName: 'Managed Operator',
+      officeId,
+    });
+
+    const listedOperators = await request(app)
+      .get(`/admin/operators?email=${encodeURIComponent(operatorEmail)}`)
+      .set('Authorization', authorization)
+      .expect(200);
+    expect(listedOperators.body.operators).toHaveLength(1);
+
+    const nonOperatorDelete = await request(app)
+      .delete(`/admin/operators/${managedUser.id}`)
+      .set('Authorization', authorization)
+      .expect(404);
+    expect(nonOperatorDelete.body.code).toBe('OPERATOR_NOT_FOUND');
+
+    const updatedOperator = await request(app)
+      .patch(`/admin/operators/${operatorId}`)
+      .set('Authorization', authorization)
+      .send({
+        email: updatedOperatorEmail,
+        fullName: 'Updated Operator',
+        phone: null,
+        officeId: null,
+      })
+      .expect(200);
+    expect(updatedOperator.body.operator).toMatchObject({
+      email: updatedOperatorEmail,
+      fullName: 'Updated Operator',
+      phone: null,
+      officeId: null,
+    });
+
+    await request(app)
+      .post('/auth/login')
+      .send({ email: updatedOperatorEmail, password: operatorPassword })
+      .expect(200);
 
     const listed = await request(app)
       .get(`/admin/users?email=${encodeURIComponent(managedEmail)}`)
@@ -338,6 +400,12 @@ describe('authentication workflow', () => {
       .expect('Content-Type', /text\/csv/)
       .expect(200);
     expect(csv.text).toContain('Managed Client');
+    expect(csv.text).toContain('Updated Operator');
+
+    await request(app)
+      .delete(`/admin/operators/${operatorId}`)
+      .set('Authorization', authorization)
+      .expect(200, { deletedId: operatorId });
 
     await request(app)
       .patch(`/admin/users/${managedUser.id}/role`)

@@ -7,12 +7,16 @@ import { parseBody, parseQuery } from '../../lib/validation.js';
 import { createAuthenticationMiddleware } from '../../middleware/authenticate.js';
 import { requireAdmin } from '../../middleware/authorize.js';
 import { AdminOfficesService } from './admin-offices.service.js';
+import { AdminOperatorsService } from './admin-operators.service.js';
 import {
+  createOperatorSchema,
   createOfficeSchema,
   idParamsSchema,
   officeFiltersSchema,
+  operatorFiltersSchema,
   reportFormatSchema,
   updateOfficeSchema,
+  updateOperatorSchema,
   userEmailSchema,
   userFiltersSchema,
   userOfficeSchema,
@@ -28,6 +32,7 @@ export function createAdminRouter(
 ): Router {
   const router = Router();
   const users = new AdminUsersService(dataSource);
+  const operators = new AdminOperatorsService(dataSource);
   const offices = new AdminOfficesService(dataSource);
   const reports = new AdminReportsService(dataSource);
   const authenticate = createAuthenticationMiddleware(dataSource, environment);
@@ -93,6 +98,40 @@ export function createAdminRouter(
   );
 
   router.get(
+    '/operators',
+    asyncHandler(async (request, response) => {
+      const filters = parseQuery(operatorFiltersSchema, request.query);
+      response.json({ operators: await operators.list(filters) });
+    }),
+  );
+
+  router.post(
+    '/operators',
+    asyncHandler(async (request, response) => {
+      const input = parseBody(createOperatorSchema, request.body);
+      response.status(201).json({ operator: await operators.create(input) });
+    }),
+  );
+
+  router.patch(
+    '/operators/:id',
+    asyncHandler(async (request, response) => {
+      const { id } = parseBody(idParamsSchema, request.params);
+      const input = parseBody(updateOperatorSchema, request.body);
+      response.json({ operator: await operators.update(id, input) });
+    }),
+  );
+
+  router.delete(
+    '/operators/:id',
+    asyncHandler(async (request, response) => {
+      const actor = requireUser(request.user);
+      const { id } = parseBody(idParamsSchema, request.params);
+      response.json(await operators.delete(actor.id, id));
+    }),
+  );
+
+  router.get(
     '/offices',
     asyncHandler(async (request, response) => {
       const filters = parseQuery(officeFiltersSchema, request.query);
@@ -146,7 +185,11 @@ export function createAdminRouter(
 
 function requireUser(user: Express.Request['user']) {
   if (!user) {
-    throw new AppError(401, 'Authentication required', 'AUTHENTICATION_REQUIRED');
+    throw new AppError(
+      401,
+      'Authentication required',
+      'AUTHENTICATION_REQUIRED',
+    );
   }
   return user;
 }

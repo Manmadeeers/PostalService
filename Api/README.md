@@ -52,6 +52,8 @@ repository root `.env`; `.env.example` documents every required value.
 | `PATCH` | `/admin/users/:id/role` | Admin bearer token | Change a user's role |
 | `PATCH` | `/admin/users/:id/office` | Admin bearer token | Assign an operator to a post office |
 | `DELETE` | `/admin/users/:id` | Admin bearer token | Delete a user with safety checks |
+| `GET`, `POST` | `/admin/operators` | Admin bearer token | List or provision operator accounts |
+| `PATCH`, `DELETE` | `/admin/operators/:id` | Admin bearer token | Update or safely delete an operator |
 | `GET`, `POST` | `/admin/offices` | Admin bearer token | List or create post offices |
 | `PATCH`, `DELETE` | `/admin/offices/:id` | Admin bearer token | Update or delete a post office |
 | `GET` | `/admin/reports/export` | Admin bearer token | Export CSV, XLSX, or PDF reports |
