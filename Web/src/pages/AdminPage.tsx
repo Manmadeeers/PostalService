@@ -3,10 +3,8 @@ import { AdminOfficesPanel } from "../admin/AdminOfficesPanel";
 import { AdminReportsPanel } from "../admin/AdminReportsPanel";
 import { AdminUsersPanel } from "../admin/AdminUsersPanel";
 import { useAuth } from "../auth/AuthContext";
-import { PostalMark, ThemeToggle } from "../components/AuthShell";
-import { Button } from "../components/Button";
+import { PortalHeader } from "../components/PortalHeader";
 import { BuildingIcon, ReportIcon, UserIcon, UsersIcon } from "../components/Icons";
-import { AppLink, navigate } from "../lib/navigation";
 
 type AdminModule = "users" | "offices" | "reports";
 
@@ -17,26 +15,15 @@ const modules = [
 ];
 
 export function AdminPage() {
-  const { user, authRequest, download, logout } = useAuth();
+  const { user, authRequest, download } = useAuth();
   const [active, setActive] = useState<AdminModule>("users");
-  const [signingOut, setSigningOut] = useState(false);
-
-  const signOut = async () => {
-    setSigningOut(true);
-    await logout();
-    navigate("/login", { replace: true });
-  };
 
   return (
     <main className="admin-page">
-      <header className="account-header admin-header">
-        <PostalMark />
-        <div className="account-header-actions">
-          <AppLink to="/account" className="button button-secondary">My account</AppLink>
-          <ThemeToggle />
-          <Button variant="secondary" loading={signingOut} onClick={signOut}>Sign out</Button>
-        </div>
-      </header>
+      <PortalHeader
+        className="admin-header"
+        links={[{ label: "My account", to: "/account" }]}
+      />
 
       <div className="admin-layout">
         <aside className="admin-sidebar">

@@ -1,0 +1,99 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "../components/Button";
+import { FormFooter, FormHeader } from "../components/AuthShell";
+import { Feedback } from "../components/Feedback";
+import { FormField } from "../components/FormField";
+import { BuildingIcon, PackageIcon } from "../components/Icons";
+import { apiRequest, getErrorMessage } from "../lib/api";
+import { AppLink } from "../lib/navigation";
+import { PostalItemStatusBadge } from "../postal-items/PostalItemStatusBadge";
+import { TrackingTimeline } from "../postal-items/TrackingTimeline";
+import {
+  formatDateTime,
+  type PublicTracking,
+} from "../postal-items/types";
+
+export function TrackingPage({ search }: { search: string }) {
+  const initialTracking = new URLSearchParams(search).get("tracking") ?? "";
+  const [trackingNumber, setTrackingNumber] = useState(initialTracking);
+  const [tracking, setTracking] = useState<PublicTracking | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setTracking(null);
+    const normalized = trackingNumber.trim().toUpperCase();
+    if (!/^PS[A-Z0-9]{12}$/.test(normalized)) {
+      setError("Enter a tracking number in the format PS followed by 12 letters or digits.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await apiRequest<{ tracking: PublicTracking }>(
+        `/tracking/${encodeURIComponent(normalized)}`,
+      );
+      setTrackingNumber(normalized);
+      setTracking(result.tracking);
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="form-card form-card-wide tracking-page-card">
+      <FormHeader
+        eyebrow="Public tracking"
+        title="Track a postal item"
+        description="Enter the tracking number printed on the postal item receipt."
+      />
+      <form className="tracking-search-form" onSubmit={submit}>
+        <FormField
+          label="Tracking number"
+          value={trackingNumber}
+          maxLength={14}
+          placeholder="PSXXXXXXXXXXXX"
+          autoCapitalize="characters"
+          spellCheck={false}
+          onChange={(event) => setTrackingNumber(event.target.value.toUpperCase())}
+          required
+        />
+        <Button type="submit" loading={loading}>Track item</Button>
+      </form>
+
+      {error && <Feedback tone="error">{error}</Feedback>}
+
+      {tracking && (
+        <section className="public-tracking-result" aria-live="polite">
+          <header>
+            <div className="postal-item-number">
+              <PackageIcon />
+              <div>
+                <span>{tracking.type.name}</span>
+                <h3>{tracking.trackingNumber}</h3>
+              </div>
+            </div>
+            <PostalItemStatusBadge status={tracking.status} />
+          </header>
+          <div className="public-tracking-route">
+            <BuildingIcon />
+            <dl>
+              <div><dt>Origin</dt><dd>{tracking.originOffice.postIndex}</dd></div>
+              <div><dt>Current office</dt><dd>{tracking.currentOffice.postIndex}</dd></div>
+              <div><dt>Destination</dt><dd>{tracking.destinationOffice.postIndex}</dd></div>
+              <div><dt>Updated</dt><dd>{formatDateTime(tracking.updatedAt)}</dd></div>
+            </dl>
+          </div>
+          <TrackingTimeline history={tracking.history} />
+        </section>
+      )}
+
+      <FormFooter>
+        <AppLink to="/login">Sign in</AppLink> to view postal items linked to your account.
+      </FormFooter>
+    </div>
+  );
+}

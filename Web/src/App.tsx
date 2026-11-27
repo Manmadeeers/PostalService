@@ -7,8 +7,10 @@ import { AdminPage } from "./pages/AdminPage";
 import { ConfirmEmailPage } from "./pages/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LoginPage } from "./pages/LoginPage";
+import { PostalItemsPage } from "./pages/PostalItemsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { TrackingPage } from "./pages/TrackingPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 
 function ProtectedAccount() {
@@ -29,6 +31,17 @@ function ProtectedAdmin() {
   }, [isReady, user]);
   if (!isReady || !user || user.role !== "admin") return <LoadingScreen />;
   return <AdminPage />;
+}
+
+function ProtectedPostalItems() {
+  const { user, isReady } = useAuth();
+  useEffect(() => {
+    if (isReady && !user) navigate("/login", { replace: true });
+    else if (isReady && user?.role !== "client")
+      navigate("/account", { replace: true });
+  }, [isReady, user]);
+  if (!isReady || !user || user.role !== "client") return <LoadingScreen />;
+  return <PostalItemsPage />;
 }
 
 function LoadingScreen() {
@@ -60,6 +73,7 @@ export function App() {
 
   if (location.pathname === "/account") return <ProtectedAccount />;
   if (location.pathname === "/admin") return <ProtectedAdmin />;
+  if (location.pathname === "/postal-items") return <ProtectedPostalItems />;
 
   let page;
   switch (location.pathname) {
@@ -82,9 +96,22 @@ export function App() {
     case "/reset-password":
       page = <ResetPasswordPage search={location.search} />;
       break;
+    case "/tracking":
+      page = <TrackingPage search={location.search} />;
+      break;
     default:
       page = <NotFoundPage />;
   }
 
-  return <AuthShell>{page}</AuthShell>;
+  const trackingStory =
+    location.pathname === "/tracking"
+      ? {
+          label: "Postal tracking",
+          eyebrow: "Postal Service",
+          title: "Postal tracking",
+          description: "Check an item's current status and tracking history.",
+        }
+      : undefined;
+
+  return <AuthShell story={trackingStory}>{page}</AuthShell>;
 }

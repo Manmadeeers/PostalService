@@ -44,10 +44,10 @@ export function ThemeToggle() {
   );
 }
 
-export function PostalMark() {
+export function PostalMark({ to = "/login" }: { to?: string }) {
   return (
     <AppLink
-      to="/login"
+      to={to}
       className="postal-mark"
       aria-label="Postal Service home"
     >
@@ -57,22 +57,41 @@ export function PostalMark() {
   );
 }
 
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({
+  children,
+  story = {
+    label: "Account access",
+    eyebrow: "Postal Service",
+    title: "Account access",
+    description:
+      "Sign in, create an account, verify your email, or reset your password.",
+  },
+}: {
+  children: ReactNode;
+  story?: {
+    label: string;
+    eyebrow: string;
+    title: string;
+    description: string;
+  };
+}) {
   return (
     <main className="auth-shell">
       <header className="site-header">
         <PostalMark />
-        <ThemeToggle />
+        <div className="site-header-actions">
+          <AppLink to="/tracking" className="button button-quiet auth-track-link">
+            Track item
+          </AppLink>
+          <ThemeToggle />
+        </div>
       </header>
       <div className="auth-stage">
-        <aside className="auth-story" aria-label="Account access">
+        <aside className="auth-story" aria-label={story.label}>
           <div className="story-copy">
-            <span className="eyebrow">Postal Service</span>
-            <h1>Account access</h1>
-            <p>
-              Sign in, create an account, verify your email, or reset your
-              password.
-            </p>
+            <span className="eyebrow">{story.eyebrow}</span>
+            <h1>{story.title}</h1>
+            <p>{story.description}</p>
           </div>
         </aside>
         <section className="auth-panel">{children}</section>

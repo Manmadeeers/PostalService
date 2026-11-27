@@ -134,6 +134,14 @@ a:hover {
   align-items: center;
   justify-content: space-between;
 }
+.site-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auth-track-link {
+  padding-inline: 12px;
+}
 
 .postal-mark {
   display: inline-flex;
@@ -993,6 +1001,10 @@ a.button:hover {
   .account-header-actions {
     gap: 7px;
   }
+  .account-header .postal-mark strong,
+  .account-header .theme-toggle {
+    display: none;
+  }
   .account-header .button {
     padding-inline: 13px;
   }
@@ -1020,6 +1032,653 @@ a.button:hover {
   .profile-readonly-row,
   .profile-form-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Client postal items */
+.postal-page {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  padding: 18px clamp(16px, 3vw, 44px) 44px;
+}
+.postal-content {
+  width: min(1320px, 100%);
+  margin: 24px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.postal-hero,
+.postal-panel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+.postal-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  padding: clamp(28px, 5vw, 50px);
+}
+.postal-hero h1 {
+  margin: 13px 0 9px;
+  font: 700 clamp(2.4rem, 5vw, 3.7rem) / 1 var(--font-display);
+  letter-spacing: -0.045em;
+}
+.postal-hero p,
+.postal-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.postal-hero-icon {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--navy);
+  background: var(--navy-soft);
+}
+.postal-hero-icon svg {
+  width: 38px;
+  height: 38px;
+}
+.postal-view-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.postal-view-tabs button {
+  min-height: 42px;
+  padding: 9px 17px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.postal-view-tabs button.active {
+  color: #fff;
+  background: var(--primary);
+}
+.postal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: clamp(22px, 4vw, 38px);
+}
+.postal-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.postal-section-heading h2 {
+  margin: 9px 0 7px;
+  font: 700 clamp(2rem, 3vw, 2.55rem) / 1.05 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.postal-filters {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.7fr) minmax(170px, 0.8fr) minmax(220px, 1.3fr) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.postal-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.postal-empty {
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  min-height: 220px;
+  padding: 30px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.postal-empty svg {
+  width: 34px;
+  color: var(--navy);
+}
+.postal-empty strong {
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+.postal-empty p {
+  margin: 0;
+}
+.postal-item-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.postal-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-soft);
+}
+.postal-item-card > header,
+.public-tracking-result > header,
+.postal-timeline-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.postal-scope-chip,
+.postal-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.postal-scope-chip {
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.postal-status-info {
+  color: var(--navy);
+  background: var(--navy-soft);
+}
+.postal-status-progress {
+  color: #8a5716;
+  background: color-mix(in srgb, #d58a2b 16%, var(--surface));
+}
+:root[data-theme="dark"] .postal-status-progress {
+  color: #efbd78;
+}
+.postal-status-success {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.postal-status-danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.postal-status-warning {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.postal-item-number {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.postal-item-number > svg {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  color: var(--navy);
+}
+.postal-item-number > div {
+  min-width: 0;
+}
+.postal-item-number span {
+  color: var(--soft);
+  font-size: 0.78rem;
+}
+.postal-item-number h3 {
+  overflow: hidden;
+  margin: 3px 0 0;
+  font: 750 1.05rem/1.2 var(--font-display);
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+}
+.postal-card-details,
+.postal-detail-summary dl,
+.public-tracking-route dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin: 0;
+}
+.postal-card-details div,
+.postal-detail-summary dl div,
+.public-tracking-route dl div {
+  min-width: 0;
+}
+.postal-card-details dt,
+.postal-detail-summary dt,
+.public-tracking-route dt {
+  margin-bottom: 4px;
+  color: var(--soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.postal-card-details dd,
+.postal-detail-summary dd,
+.public-tracking-route dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+.postal-card-route {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.postal-card-route > span:nth-child(2) {
+  border-top: 1px dashed var(--line-strong);
+}
+.postal-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.postal-pagination span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.postal-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.postal-create-form fieldset {
+  margin: 0;
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.postal-create-form legend {
+  padding: 0 7px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 850;
+}
+.postal-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.postal-form-grid-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.postal-recipient-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.postal-address-field {
+  grid-column: 1 / -1;
+}
+.postal-create-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+.postal-dialog-backdrop {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 12, 20, 0.66);
+}
+.postal-dialog {
+  width: min(1000px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  padding: clamp(21px, 4vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 18px 50px rgba(5, 12, 20, 0.28);
+}
+.postal-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+.postal-dialog-header h2 {
+  margin: 9px 0 0;
+  font: 700 clamp(1.75rem, 4vw, 2.4rem) / 1.1 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.postal-detail-summary {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.3fr);
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.postal-detail-summary > div:first-child {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 7px;
+}
+.postal-detail-summary > div:first-child strong {
+  margin-top: 4px;
+  font-size: 1.05rem;
+}
+.postal-detail-summary > div:first-child > span:last-child {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.postal-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 14px;
+}
+.postal-detail-card,
+.postal-route-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.postal-detail-card > div {
+  min-width: 0;
+}
+.postal-detail-card h3,
+.postal-history-section h3 {
+  margin: 7px 0 6px;
+  font-size: 1rem;
+}
+.postal-detail-card p,
+.postal-route-card p,
+.postal-timeline-content p,
+.postal-cancel-row p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.postal-detail-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  color: var(--navy);
+  background: var(--navy-soft);
+}
+.postal-detail-icon svg {
+  width: 20px;
+}
+.postal-route-card {
+  margin-top: 14px;
+}
+.postal-route-points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+.postal-route-points span {
+  color: var(--soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.postal-route-points strong {
+  display: block;
+  margin-top: 5px;
+}
+.postal-history-section {
+  margin-top: 22px;
+}
+.postal-section-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 15px;
+}
+.postal-section-title > svg {
+  width: 25px;
+  color: var(--navy);
+}
+.postal-section-title h3 {
+  margin: 5px 0 0;
+}
+.postal-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.postal-timeline-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 11px;
+  padding-bottom: 14px;
+}
+.postal-timeline-marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--navy);
+  background: var(--surface);
+}
+.postal-timeline-marker svg {
+  width: 18px;
+}
+.postal-timeline-line {
+  position: absolute;
+  left: 17px;
+  top: 35px;
+  bottom: -1px;
+  border-left: 1px solid var(--line-strong);
+}
+.postal-timeline-content {
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.postal-timeline-heading time {
+  color: var(--soft);
+  font-size: 0.78rem;
+}
+.postal-cancel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.tracking-page-card {
+  width: min(680px, 100%);
+}
+.tracking-search-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.tracking-page-card > .feedback,
+.public-tracking-result {
+  margin-top: 18px;
+}
+.public-tracking-result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.public-tracking-route {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.public-tracking-route > svg {
+  width: 25px;
+  color: var(--navy);
+}
+.public-tracking-route dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1050px) {
+  .postal-item-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .postal-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .postal-recipient-grid .postal-address-field {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .postal-page {
+    padding: 12px;
+  }
+  .postal-content {
+    margin-top: 18px;
+  }
+  .postal-hero {
+    padding: 24px;
+  }
+  .postal-hero-icon {
+    display: none;
+  }
+  .postal-filters,
+  .postal-item-grid,
+  .postal-detail-grid,
+  .postal-form-grid,
+  .postal-form-grid-two,
+  .postal-recipient-grid,
+  .postal-detail-summary {
+    grid-template-columns: 1fr;
+  }
+  .postal-address-field {
+    grid-column: auto;
+  }
+  .postal-filter-actions .button {
+    flex: 1;
+  }
+  .postal-route-points {
+    grid-template-columns: 1fr;
+  }
+  .tracking-search-form {
+    grid-template-columns: 1fr;
+  }
+  .tracking-search-form .button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .site-header-actions {
+    gap: 3px;
+  }
+  .auth-track-link {
+    min-height: 40px;
+    padding-inline: 8px;
+    font-size: 0.8rem;
+  }
+  .postal-panel {
+    padding: 19px;
+  }
+  .postal-section-heading,
+  .postal-dialog-header,
+  .postal-cancel-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .postal-view-tabs {
+    width: 100%;
+  }
+  .postal-view-tabs button {
+    flex: 1;
+  }
+  .postal-dialog-backdrop {
+    padding: 0;
+  }
+  .postal-dialog {
+    min-height: 100vh;
+    max-height: 100vh;
+    border: 0;
+    border-radius: 0;
+  }
+  .postal-card-details,
+  .postal-detail-summary dl,
+  .public-tracking-route dl {
+    grid-template-columns: 1fr;
+  }
+  .postal-timeline-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .postal-pagination {
+    justify-content: space-between;
+  }
+  .postal-pagination .button {
+    padding-inline: 12px;
   }
 }
 
