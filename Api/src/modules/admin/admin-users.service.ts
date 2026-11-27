@@ -1,5 +1,6 @@
 import { QueryFailedError, type DataSource, type EntityManager } from 'typeorm';
 import { AuthSessionSchema } from '../../database/schemas/auth-session.schema.js';
+import { PostalItemEventSchema } from '../../database/schemas/postal-item-event.schema.js';
 import { PostalItemSchema } from '../../database/schemas/postal-item.schema.js';
 import {
   UserSchema,
@@ -159,6 +160,16 @@ export class AdminUsersService {
           400,
           'Cannot delete a user who has sent postal items',
           'USER_HAS_POSTAL_ITEMS',
+        );
+      }
+      const trackingEvents = await manager
+        .getRepository(PostalItemEventSchema)
+        .countBy({ actorUserId: user.id });
+      if (trackingEvents > 0) {
+        throw new AppError(
+          400,
+          'Cannot delete an operator linked to tracking history',
+          'USER_HAS_TRACKING_EVENTS',
         );
       }
       await manager.getRepository(UserSchema).delete({ id: user.id });

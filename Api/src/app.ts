@@ -13,6 +13,7 @@ import { createAuthRouter } from './modules/auth/auth.router.js';
 import { createAdminRouter } from './modules/admin/admin.router.js';
 import { createCurrentUserRouter } from './modules/auth/current-user.router.js';
 import type { MailService } from './modules/mail/mail.service.js';
+import { createOperatorRouter } from './modules/operator/operator.router.js';
 import {
   createClientPostOfficesRouter,
   createPostalItemsRouter,
@@ -69,6 +70,14 @@ export function createApp(dependencies: ApplicationDependencies): Express {
     ),
   );
   app.use('/tracking', createTrackingRouter(dependencies.dataSource));
+  app.use(
+    '/operator',
+    createOperatorRouter(
+      dependencies.dataSource,
+      dependencies.mailService,
+      dependencies.environment,
+    ),
+  );
   app.use(
     '/admin',
     createAdminRouter(dependencies.dataSource, dependencies.environment),

@@ -42,6 +42,10 @@ repository root `.env`; `.env.example` documents every required value.
 | `GET` | `/postal-items/:id` | Participant bearer token | Return an item and its tracking history |
 | `POST` | `/postal-items/:id/cancel` | Sender bearer token | Cancel an item that is still `created` |
 | `GET` | `/tracking/:trackingNumber` | No | Return privacy-safe public tracking data |
+| `GET` | `/operator/dashboard` | Operator bearer token | Return office and operational summary |
+| `GET` | `/operator/postal-items` | Operator bearer token | List the assigned office's item queue |
+| `GET` | `/operator/postal-items/:id` | Operator bearer token | Return an accessible item and audit history |
+| `PATCH` | `/operator/postal-items/:id/status` | Operator bearer token | Apply an office-authorized status transition |
 | `GET` | `/admin/users` | Admin bearer token | Filter and list users |
 | `PATCH` | `/admin/users/:id/email` | Admin bearer token | Change a user's email |
 | `PATCH` | `/admin/users/:id/password` | Admin bearer token | Reset a user's password |
@@ -74,10 +78,10 @@ npm run user:promote-admin -- admin@example.com
 
 ## Profiles
 
-Every client and administrator can read their profile with `GET /users/me` and
-update `fullName`, `address`, or `phone` with `PATCH /users/me`. Supplying `null`
-clears a field. The verified email address and role are intentionally read-only
-through this endpoint; they use dedicated security and administration flows.
+Every authenticated user can read their profile with `GET /users/me` and update
+`fullName`, `address`, or `phone` with `PATCH /users/me`. Supplying `null` clears
+a field. The verified email address and role are intentionally read-only through
+this endpoint; they use dedicated security and administration flows.
 
 ## Postal items
 
@@ -95,6 +99,30 @@ they verify that address.
 Only the sender can cancel an item, and only while its status is `created`.
 Public tracking contains status, type, office postal indexes, and event times,
 but never participant contact data, event comments, or employee identities.
+
+## Operator workflow
+
+Operator endpoints require the `operator` role and an assigned post office.
+Queues are scoped to items originating from, currently at, or incoming to that
+office. The queue accepts optional `status`, partial `tracking`, `participant`,
+and `direction=all|current|incoming|outgoing` filters plus `page`/`limit`
+pagination. Responses include the transitions that the current operator is
+allowed to apply at their office.
+
+The supported operator workflow is:
+
+```text
+created -> accepted | rejected
+accepted -> in_transit | returned
+in_transit -> ready_for_pickup | returned
+ready_for_pickup -> collected
+```
+
+Rejected and returned items require a comment. Status changes lock the item and
+update its status, current office, and audit event in one transaction. Sender
+and recipient notifications are attempted after commit, so mail failures do not
+roll back operational state. Operators referenced by audit events cannot be
+deleted through the administration API.
 
 ## Administration
 

@@ -3,8 +3,8 @@
 React and TypeScript client for the PostalService account workflow. It covers
 registration with optional profile details, email verification and resend,
 login, session refresh, logout, forgot/reset password, profile management,
-roles, authenticated password changes, client postal-item management, and
-public tracking.
+roles, authenticated password changes, client postal-item management, operator
+item processing, and public tracking.
 
 ## Local development
 
@@ -31,6 +31,7 @@ copy `.env.example` to `.env.local` and change `VITE_API_URL`.
 | `/reset-password?token=…` | Choose a new password                     |
 | `/account`                | Protected profile and password settings   |
 | `/postal-items`           | Client item creation, listing, and history |
+| `/operator`               | Operator office queue and item processing  |
 | `/tracking`               | Public tracking by tracking number        |
 | `/admin`                  | Admin-only users, offices, and reports    |
 

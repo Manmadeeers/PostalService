@@ -7,6 +7,7 @@ import { AdminPage } from "./pages/AdminPage";
 import { ConfirmEmailPage } from "./pages/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LoginPage } from "./pages/LoginPage";
+import { OperatorDashboardPage } from "./pages/OperatorDashboardPage";
 import { PostalItemsPage } from "./pages/PostalItemsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
@@ -44,6 +45,17 @@ function ProtectedPostalItems() {
   return <PostalItemsPage />;
 }
 
+function ProtectedOperator() {
+  const { user, isReady } = useAuth();
+  useEffect(() => {
+    if (isReady && !user) navigate("/login", { replace: true });
+    else if (isReady && user?.role !== "operator")
+      navigate("/account", { replace: true });
+  }, [isReady, user]);
+  if (!isReady || !user || user.role !== "operator") return <LoadingScreen />;
+  return <OperatorDashboardPage />;
+}
+
 function LoadingScreen() {
   return (
     <main className="loading-screen">
@@ -74,6 +86,7 @@ export function App() {
   if (location.pathname === "/account") return <ProtectedAccount />;
   if (location.pathname === "/admin") return <ProtectedAdmin />;
   if (location.pathname === "/postal-items") return <ProtectedPostalItems />;
+  if (location.pathname === "/operator") return <ProtectedOperator />;
 
   let page;
   switch (location.pathname) {

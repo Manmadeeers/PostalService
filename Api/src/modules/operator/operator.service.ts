@@ -1,0 +1,658 @@
+import type { DataSource, SelectQueryBuilder } from 'typeorm';
+import { PostOfficeSchema } from '../../database/schemas/post-office.schema.js';
+import { PostalItemEventSchema } from '../../database/schemas/postal-item-event.schema.js';
+import {
+  PostalItemStatusSchema,
+  type PostalItemStatusCode,
+} from '../../database/schemas/postal-item-status.schema.js';
+import {
+  PostalItemSchema,
+  type PostalItem,
+  type PostalItemPaymentMethod,
+} from '../../database/schemas/postal-item.schema.js';
+import { AppError } from '../../lib/app-error.js';
+import type { RequestUser } from '../auth/auth.types.js';
+import type { MailService } from '../mail/mail.service.js';
+import {
+  canOperatorTransitionPostalItemStatus,
+  getOperatorPostalItemTransitions,
+} from '../postal-items/postal-item-status.js';
+import type {
+  OperatorPostalItemListQuery,
+  UpdatePostalItemStatusInput,
+} from './operator.schemas.js';
+
+const DESTINATION_VISIBLE_STATUSES: readonly PostalItemStatusCode[] = [
+  'in_transit',
+  'ready_for_pickup',
+  'collected',
+  'returned',
+];
+
+interface OperatorPostalItemRow {
+  id: string;
+  trackingNumber: string;
+  itemTypeId: string;
+  itemTypeCode: string;
+  itemTypeName: string;
+  senderId: string;
+  recipientUserId: string | null;
+  senderFullName: string;
+  senderEmail: string;
+  senderAddress: string | null;
+  senderPhone: string | null;
+  recipientFullName: string;
+  recipientEmail: string | null;
+  recipientAddress: string;
+  recipientPhone: string | null;
+  weightGrams: number;
+  declaredValue: string;
+  paymentMethod: PostalItemPaymentMethod;
+  currentStatusCode: PostalItemStatusCode;
+  currentStatusName: string;
+  currentStatusIsFinal: boolean;
+  originOfficeId: string;
+  originPostIndex: string;
+  originAddress: string;
+  destinationOfficeId: string;
+  destinationPostIndex: string;
+  destinationAddress: string;
+  currentOfficeId: string;
+  currentPostIndex: string;
+  currentOfficeAddress: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface OperatorHistoryRow {
+  id: string;
+  statusCode: PostalItemStatusCode;
+  statusName: string;
+  statusIsFinal: boolean;
+  officeId: string | null;
+  officePostIndex: string | null;
+  officeAddress: string | null;
+  actorUserId: string | null;
+  actorName: string | null;
+  comment: string | null;
+  createdAt: Date;
+}
+
+interface StatusNotification {
+  trackingNumber: string;
+  statusName: string;
+  comment: string | null;
+  officePostIndex: string;
+  recipients: string[];
+}
+
+export class OperatorService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
+  ) {}
+
+  async dashboard(operator: RequestUser) {
+    const officeId = this.requireOffice(operator);
+    const office = await this.dataSource
+      .getRepository(PostOfficeSchema)
+      .findOneBy({ id: officeId });
+    if (!office) {
+      throw new AppError(
+        409,
+        'The assigned post office no longer exists',
+        'OPERATOR_OFFICE_NOT_FOUND',
+      );
+    }
+
+    const visibleItems = this.applyOfficeVisibility(
+      this.dataSource
+        .getRepository(PostalItemSchema)
+        .createQueryBuilder('item'),
+      officeId,
+    );
+    const openTasks = await this.dataSource
+      .getRepository(PostalItemSchema)
+      .createQueryBuilder('item')
+      .where(
+        `(
+          (item.currentStatusCode = 'created' AND item.originOfficeId = :officeId)
+          OR (item.currentStatusCode = 'accepted' AND item.currentOfficeId = :officeId)
+          OR (
+            item.currentStatusCode = 'in_transit'
+            AND (
+              item.currentOfficeId = :officeId
+              OR item.destinationOfficeId = :officeId
+            )
+          )
+          OR (
+            item.currentStatusCode = 'ready_for_pickup'
+            AND item.currentOfficeId = :officeId
+            AND item.destinationOfficeId = :officeId
+          )
+        )`,
+        { officeId },
+      )
+      .getCount();
+    const incomingItems = await visibleItems
+      .clone()
+      .andWhere('item.destinationOfficeId = :officeId', { officeId })
+      .andWhere('item.currentStatusCode = :status', { status: 'in_transit' })
+      .getCount();
+    const readyForPickup = await visibleItems
+      .clone()
+      .andWhere('item.destinationOfficeId = :officeId', { officeId })
+      .andWhere('item.currentStatusCode = :status', {
+        status: 'ready_for_pickup',
+      })
+      .getCount();
+    const startOfToday = new Date();
+    startOfToday.setUTCHours(0, 0, 0, 0);
+    const processedToday = await this.dataSource
+      .getRepository(PostalItemEventSchema)
+      .createQueryBuilder('event')
+      .where('event.actorUserId = :operatorId', { operatorId: operator.id })
+      .andWhere('event.createdAt >= :startOfToday', { startOfToday })
+      .andWhere('event.statusCode != :createdStatus', {
+        createdStatus: 'created',
+      })
+      .getCount();
+
+    return {
+      operator: {
+        id: operator.id,
+        email: operator.email,
+        fullName: operator.fullName,
+        phone: operator.phone,
+        role: operator.role,
+      },
+      office,
+      summary: {
+        openTasks,
+        processedToday,
+        incomingItems,
+        readyForPickup,
+      },
+    };
+  }
+
+  async list(operator: RequestUser, filters: OperatorPostalItemListQuery) {
+    const officeId = this.requireOffice(operator);
+    const query = this.applyOfficeVisibility(this.createItemQuery(), officeId);
+
+    if (filters.direction === 'current') {
+      query.andWhere('item.currentOfficeId = :officeId', { officeId });
+    } else if (filters.direction === 'incoming') {
+      query
+        .andWhere('item.destinationOfficeId = :officeId', { officeId })
+        .andWhere(
+          'item.currentStatusCode IN (:...destinationVisibleStatuses)',
+          { destinationVisibleStatuses: DESTINATION_VISIBLE_STATUSES },
+        );
+    } else if (filters.direction === 'outgoing') {
+      query.andWhere('item.originOfficeId = :officeId', { officeId });
+    }
+
+    if (filters.status) {
+      query.andWhere('item.currentStatusCode = :status', {
+        status: filters.status,
+      });
+    }
+    if (filters.tracking) {
+      query.andWhere('item.trackingNumber ILIKE :tracking', {
+        tracking: `%${filters.tracking}%`,
+      });
+    }
+    if (filters.participant) {
+      query.andWhere(
+        `(
+          item.senderFullName ILIKE :participant
+          OR item.senderEmail ILIKE :participant
+          OR item.recipientFullName ILIKE :participant
+          OR item.recipientEmail ILIKE :participant
+        )`,
+        { participant: `%${filters.participant}%` },
+      );
+    }
+
+    const total = await query.clone().getCount();
+    const rows = await query
+      .orderBy('item.updatedAt', 'DESC')
+      .addOrderBy('item.id', 'DESC')
+      .skip((filters.page - 1) * filters.limit)
+      .take(filters.limit)
+      .getRawMany<OperatorPostalItemRow>();
+
+    return {
+      items: rows.map((row) => this.toOperatorItem(row, officeId)),
+      pagination: {
+        page: filters.page,
+        limit: filters.limit,
+        total,
+        pages: total === 0 ? 0 : Math.ceil(total / filters.limit),
+      },
+    };
+  }
+
+  async get(operator: RequestUser, itemId: string) {
+    const officeId = this.requireOffice(operator);
+    const row = await this.applyOfficeVisibility(
+      this.createItemQuery().where('item.id = :itemId', { itemId }),
+      officeId,
+    ).getRawOne<OperatorPostalItemRow>();
+    if (!row) {
+      throw this.itemNotFound();
+    }
+
+    return {
+      item: this.toOperatorItem(row, officeId),
+      history: await this.getHistory(itemId),
+    };
+  }
+
+  async updateStatus(
+    operator: RequestUser,
+    itemId: string,
+    input: UpdatePostalItemStatusInput,
+  ) {
+    const officeId = this.requireOffice(operator);
+    const notification = await this.dataSource.transaction(async (manager) => {
+      const item = await manager
+        .getRepository(PostalItemSchema)
+        .createQueryBuilder('item')
+        .setLock('pessimistic_write')
+        .where('item.id = :itemId', { itemId })
+        .getOne();
+      if (!item || !this.isVisibleAtOffice(item, officeId)) {
+        throw this.itemNotFound();
+      }
+      if (
+        !canOperatorTransitionPostalItemStatus(
+          item.currentStatusCode,
+          input.status,
+        )
+      ) {
+        throw new AppError(
+          409,
+          `Invalid postal item status transition: ${item.currentStatusCode} -> ${input.status}`,
+          'INVALID_POSTAL_ITEM_STATUS_TRANSITION',
+        );
+      }
+      if (!this.canApplyAtOffice(item, officeId, input.status)) {
+        throw new AppError(
+          403,
+          'This status transition must be performed at another post office',
+          'POSTAL_ITEM_OFFICE_MISMATCH',
+        );
+      }
+
+      const status = await manager
+        .getRepository(PostalItemStatusSchema)
+        .findOneBy({ code: input.status });
+      if (!status) {
+        throw new AppError(
+          500,
+          'Postal item status configuration is incomplete',
+          'POSTAL_ITEM_STATUS_NOT_CONFIGURED',
+        );
+      }
+      const office = await manager
+        .getRepository(PostOfficeSchema)
+        .findOneBy({ id: officeId });
+      if (!office) {
+        throw new AppError(
+          409,
+          'The assigned post office no longer exists',
+          'OPERATOR_OFFICE_NOT_FOUND',
+        );
+      }
+
+      await manager.getRepository(PostalItemSchema).update(
+        { id: item.id },
+        {
+          currentStatusCode: input.status,
+          currentOfficeId: officeId,
+          updatedAt: new Date(),
+        },
+      );
+      await manager.getRepository(PostalItemEventSchema).save({
+        postalItemId: item.id,
+        statusCode: input.status,
+        officeId,
+        actorUserId: operator.id,
+        comment: input.comment,
+      });
+
+      return {
+        trackingNumber: item.trackingNumber,
+        statusName: status.name,
+        comment: input.comment,
+        officePostIndex: office.postIndex,
+        recipients: uniqueDeliverableEmails([
+          item.senderEmail,
+          item.recipientEmail,
+        ]),
+      } satisfies StatusNotification;
+    });
+
+    await this.sendStatusNotifications(notification);
+    return this.get(operator, itemId);
+  }
+
+  private createItemQuery(): SelectQueryBuilder<PostalItem> {
+    return this.dataSource
+      .getRepository(PostalItemSchema)
+      .createQueryBuilder('item')
+      .innerJoin(
+        'postal_item_types',
+        'itemType',
+        'itemType.id = item.item_type_id',
+      )
+      .innerJoin(
+        'postal_item_statuses',
+        'itemStatus',
+        'itemStatus.code = item.current_status_code',
+      )
+      .innerJoin(
+        'post_offices',
+        'originOffice',
+        'originOffice.id = item.origin_office_id',
+      )
+      .innerJoin(
+        'post_offices',
+        'destinationOffice',
+        'destinationOffice.id = item.destination_office_id',
+      )
+      .innerJoin(
+        'post_offices',
+        'currentOffice',
+        'currentOffice.id = item.current_office_id',
+      )
+      .select('item.id', 'id')
+      .addSelect('item.trackingNumber', 'trackingNumber')
+      .addSelect('item.itemTypeId', 'itemTypeId')
+      .addSelect('itemType.code', 'itemTypeCode')
+      .addSelect('itemType.name', 'itemTypeName')
+      .addSelect('item.senderId', 'senderId')
+      .addSelect('item.recipientUserId', 'recipientUserId')
+      .addSelect('item.senderFullName', 'senderFullName')
+      .addSelect('item.senderEmail', 'senderEmail')
+      .addSelect('item.senderAddress', 'senderAddress')
+      .addSelect('item.senderPhone', 'senderPhone')
+      .addSelect('item.recipientFullName', 'recipientFullName')
+      .addSelect('item.recipientEmail', 'recipientEmail')
+      .addSelect('item.recipientAddress', 'recipientAddress')
+      .addSelect('item.recipientPhone', 'recipientPhone')
+      .addSelect('item.weightGrams', 'weightGrams')
+      .addSelect('item.declaredValue', 'declaredValue')
+      .addSelect('item.paymentMethod', 'paymentMethod')
+      .addSelect('item.currentStatusCode', 'currentStatusCode')
+      .addSelect('itemStatus.name', 'currentStatusName')
+      .addSelect('itemStatus.is_final', 'currentStatusIsFinal')
+      .addSelect('item.originOfficeId', 'originOfficeId')
+      .addSelect('originOffice.post_index', 'originPostIndex')
+      .addSelect('originOffice.address', 'originAddress')
+      .addSelect('item.destinationOfficeId', 'destinationOfficeId')
+      .addSelect('destinationOffice.post_index', 'destinationPostIndex')
+      .addSelect('destinationOffice.address', 'destinationAddress')
+      .addSelect('item.currentOfficeId', 'currentOfficeId')
+      .addSelect('currentOffice.post_index', 'currentPostIndex')
+      .addSelect('currentOffice.address', 'currentOfficeAddress')
+      .addSelect('item.createdAt', 'createdAt')
+      .addSelect('item.updatedAt', 'updatedAt');
+  }
+
+  private applyOfficeVisibility<T extends SelectQueryBuilder<PostalItem>>(
+    query: T,
+    officeId: string,
+  ): T {
+    return query.andWhere(
+      `(
+        item.currentOfficeId = :officeId
+        OR item.originOfficeId = :officeId
+        OR (
+          item.destinationOfficeId = :officeId
+          AND item.currentStatusCode IN (:...destinationVisibleStatuses)
+        )
+      )`,
+      { officeId, destinationVisibleStatuses: DESTINATION_VISIBLE_STATUSES },
+    );
+  }
+
+  private isVisibleAtOffice(item: PostalItem, officeId: string): boolean {
+    return (
+      item.currentOfficeId === officeId ||
+      item.originOfficeId === officeId ||
+      (item.destinationOfficeId === officeId &&
+        DESTINATION_VISIBLE_STATUSES.includes(item.currentStatusCode))
+    );
+  }
+
+  private canApplyAtOffice(
+    item: PostalItem,
+    officeId: string,
+    nextStatus: PostalItemStatusCode,
+  ): boolean {
+    if (item.currentStatusCode === 'created') {
+      return item.originOfficeId === officeId;
+    }
+    if (item.currentStatusCode === 'accepted') {
+      return item.currentOfficeId === officeId;
+    }
+    if (item.currentStatusCode === 'in_transit') {
+      if (nextStatus === 'ready_for_pickup') {
+        return item.destinationOfficeId === officeId;
+      }
+      return (
+        item.currentOfficeId === officeId ||
+        item.destinationOfficeId === officeId
+      );
+    }
+    if (item.currentStatusCode === 'ready_for_pickup') {
+      return (
+        item.destinationOfficeId === officeId &&
+        item.currentOfficeId === officeId
+      );
+    }
+    return false;
+  }
+
+  private async getHistory(itemId: string) {
+    const rows = await this.dataSource
+      .getRepository(PostalItemEventSchema)
+      .createQueryBuilder('event')
+      .innerJoin(
+        'postal_item_statuses',
+        'eventStatus',
+        'eventStatus.code = event.status_code',
+      )
+      .leftJoin(
+        'post_offices',
+        'eventOffice',
+        'eventOffice.id = event.office_id',
+      )
+      .leftJoin('users', 'actor', 'actor.id = event.actor_user_id')
+      .select('event.id', 'id')
+      .addSelect('event.statusCode', 'statusCode')
+      .addSelect('eventStatus.name', 'statusName')
+      .addSelect('eventStatus.is_final', 'statusIsFinal')
+      .addSelect('event.officeId', 'officeId')
+      .addSelect('eventOffice.post_index', 'officePostIndex')
+      .addSelect('eventOffice.address', 'officeAddress')
+      .addSelect('event.actorUserId', 'actorUserId')
+      .addSelect('actor.full_name', 'actorName')
+      .addSelect('event.comment', 'comment')
+      .addSelect('event.createdAt', 'createdAt')
+      .where('event.postalItemId = :itemId', { itemId })
+      .orderBy('event.createdAt', 'ASC')
+      .addOrderBy('event.id', 'ASC')
+      .getRawMany<OperatorHistoryRow>();
+
+    return rows.map((row) => ({
+      id: row.id,
+      status: {
+        code: row.statusCode,
+        name: row.statusName,
+        isFinal: row.statusIsFinal,
+      },
+      office: row.officeId
+        ? {
+            id: row.officeId,
+            postIndex: row.officePostIndex,
+            address: row.officeAddress,
+          }
+        : null,
+      actor: row.actorUserId
+        ? { id: row.actorUserId, fullName: row.actorName }
+        : null,
+      comment: row.comment,
+      createdAt: toIsoString(row.createdAt),
+    }));
+  }
+
+  private toOperatorItem(row: OperatorPostalItemRow, officeId: string) {
+    const itemForAccess: PostalItem = {
+      id: row.id,
+      trackingNumber: row.trackingNumber,
+      itemTypeId: row.itemTypeId,
+      senderId: row.senderId,
+      recipientUserId: row.recipientUserId,
+      senderFullName: row.senderFullName,
+      senderEmail: row.senderEmail,
+      senderAddress: row.senderAddress,
+      senderPhone: row.senderPhone,
+      recipientFullName: row.recipientFullName,
+      recipientEmail: row.recipientEmail,
+      recipientAddress: row.recipientAddress,
+      recipientPhone: row.recipientPhone,
+      weightGrams: Number(row.weightGrams),
+      declaredValue: row.declaredValue,
+      paymentMethod: row.paymentMethod,
+      originOfficeId: row.originOfficeId,
+      destinationOfficeId: row.destinationOfficeId,
+      currentOfficeId: row.currentOfficeId,
+      currentStatusCode: row.currentStatusCode,
+      createdAt: new Date(row.createdAt),
+      updatedAt: new Date(row.updatedAt),
+    };
+
+    return {
+      id: row.id,
+      trackingNumber: row.trackingNumber,
+      type: {
+        id: row.itemTypeId,
+        code: row.itemTypeCode,
+        name: row.itemTypeName,
+      },
+      status: {
+        code: row.currentStatusCode,
+        name: row.currentStatusName,
+        isFinal: row.currentStatusIsFinal,
+      },
+      allowedTransitions: getOperatorPostalItemTransitions(
+        row.currentStatusCode,
+      ).filter((status) =>
+        this.canApplyAtOffice(itemForAccess, officeId, status),
+      ),
+      weightGrams: Number(row.weightGrams),
+      declaredValue: row.declaredValue,
+      paymentMethod: row.paymentMethod,
+      sender: {
+        userId: row.senderId,
+        fullName: row.senderFullName,
+        email: row.senderEmail,
+        address: row.senderAddress,
+        phone: row.senderPhone,
+      },
+      recipient: {
+        userId: row.recipientUserId,
+        fullName: row.recipientFullName,
+        email: row.recipientEmail,
+        address: row.recipientAddress,
+        phone: row.recipientPhone,
+      },
+      originOffice: {
+        id: row.originOfficeId,
+        postIndex: row.originPostIndex,
+        address: row.originAddress,
+      },
+      destinationOffice: {
+        id: row.destinationOfficeId,
+        postIndex: row.destinationPostIndex,
+        address: row.destinationAddress,
+      },
+      currentOffice: {
+        id: row.currentOfficeId,
+        postIndex: row.currentPostIndex,
+        address: row.currentOfficeAddress,
+      },
+      createdAt: toIsoString(row.createdAt),
+      updatedAt: toIsoString(row.updatedAt),
+    };
+  }
+
+  private async sendStatusNotifications(
+    notification: StatusNotification,
+  ): Promise<void> {
+    const commentLine = notification.comment
+      ? `\nComment: ${notification.comment}`
+      : '';
+    const htmlComment = notification.comment
+      ? `<p>Comment: ${escapeHtml(notification.comment)}</p>`
+      : '';
+    const results = await Promise.allSettled(
+      notification.recipients.map((recipient) =>
+        this.mailService.send({
+          to: recipient,
+          subject: `Postal item ${notification.trackingNumber} status update`,
+          text: `Postal item ${notification.trackingNumber} is now ${notification.statusName}.\nPost office: ${notification.officePostIndex}${commentLine}`,
+          html: `<p>Postal item <strong>${notification.trackingNumber}</strong> is now <strong>${escapeHtml(notification.statusName)}</strong>.</p><p>Post office: ${escapeHtml(notification.officePostIndex)}</p>${htmlComment}`,
+        }),
+      ),
+    );
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        console.error('Failed to send postal item status email', result.reason);
+      }
+    }
+  }
+
+  private requireOffice(operator: RequestUser): string {
+    if (!operator.officeId) {
+      throw new AppError(
+        403,
+        'An assigned post office is required for operator access',
+        'OPERATOR_OFFICE_REQUIRED',
+      );
+    }
+    return operator.officeId;
+  }
+
+  private itemNotFound() {
+    return new AppError(404, 'Postal item not found', 'POSTAL_ITEM_NOT_FOUND');
+  }
+}
+
+function uniqueDeliverableEmails(values: Array<string | null>): string[] {
+  const emails = new Map<string, string>();
+  for (const value of values) {
+    const email = value?.trim();
+    if (email?.includes('@')) {
+      emails.set(email.toLowerCase(), email);
+    }
+  }
+  return [...emails.values()];
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function toIsoString(value: Date): string {
+  return new Date(value).toISOString();
+}
