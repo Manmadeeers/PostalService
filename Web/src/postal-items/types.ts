@@ -1,0 +1,155 @@
+export const POSTAL_ITEM_STATUSES = [
+  "created",
+  "accepted",
+  "in_transit",
+  "ready_for_pickup",
+  "collected",
+  "cancelled",
+  "rejected",
+  "returned",
+] as const;
+
+export type PostalItemStatusCode = (typeof POSTAL_ITEM_STATUSES)[number];
+export type PostalItemScope = "all" | "sent" | "received";
+export type ItemScope = Exclude<PostalItemScope, "all">;
+export type PaymentMethod = "cash" | "card";
+
+export interface PostalItemType {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+}
+
+export interface ClientPostOffice {
+  id: string;
+  postIndex: string;
+  address: string;
+  phone: string | null;
+}
+
+export interface PostalItemStatus {
+  code: PostalItemStatusCode;
+  name: string;
+  isFinal: boolean;
+}
+
+export interface PostalItemParty {
+  userId: string | null;
+  fullName: string;
+  email: string | null;
+  address: string | null;
+  phone: string | null;
+}
+
+export interface PostalItemOffice {
+  id: string;
+  postIndex: string;
+  address: string;
+}
+
+export interface PostalItem {
+  id: string;
+  trackingNumber: string;
+  scope: ItemScope;
+  type: Pick<PostalItemType, "id" | "code" | "name">;
+  status: PostalItemStatus;
+  weightGrams: number;
+  declaredValue: string;
+  paymentMethod: PaymentMethod;
+  sender: PostalItemParty;
+  recipient: PostalItemParty;
+  originOffice: PostalItemOffice;
+  destinationOffice: PostalItemOffice;
+  currentOffice: PostalItemOffice;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PostalItemEvent {
+  id: string;
+  status: PostalItemStatus;
+  office: PostalItemOffice | null;
+  actorName: string | null;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface PostalItemDetail {
+  item: PostalItem;
+  history: PostalItemEvent[];
+}
+
+export interface PostalItemListResponse {
+  items: PostalItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
+}
+
+export interface PublicTrackingEvent {
+  id: string;
+  status: PostalItemStatus;
+  office: { postIndex: string } | null;
+  createdAt: string;
+}
+
+export interface PublicTracking {
+  trackingNumber: string;
+  type: { code: string; name: string };
+  status: PostalItemStatus;
+  originOffice: { postIndex: string };
+  destinationOffice: { postIndex: string };
+  currentOffice: { postIndex: string };
+  createdAt: string;
+  updatedAt: string;
+  history: PublicTrackingEvent[];
+}
+
+export function statusLabel(code: PostalItemStatusCode): string {
+  const labels: Record<PostalItemStatusCode, string> = {
+    created: "Created",
+    accepted: "Accepted",
+    in_transit: "In transit",
+    ready_for_pickup: "Ready for pickup",
+    collected: "Collected",
+    cancelled: "Cancelled",
+    rejected: "Rejected",
+    returned: "Returned",
+  };
+  return labels[code];
+}
+
+export function statusTone(
+  code: PostalItemStatusCode,
+): "info" | "progress" | "success" | "danger" | "warning" {
+  if (code === "collected") return "success";
+  if (code === "cancelled" || code === "rejected") return "danger";
+  if (code === "returned") return "warning";
+  if (code === "accepted" || code === "in_transit" || code === "ready_for_pickup") {
+    return "progress";
+  }
+  return "info";
+}
+
+export function formatDateTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+export function formatWeight(grams: number): string {
+  if (grams >= 1000) {
+    return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(grams / 1000)} kg`;
+  }
+  return `${new Intl.NumberFormat().format(grams)} g`;
+}
+
+export function paymentMethodLabel(method: PaymentMethod): string {
+  return method === "card" ? "Card" : "Cash";
+}

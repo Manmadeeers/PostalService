@@ -130,9 +130,9 @@ export function AdminUsersPanel({
     <section className="admin-panel" aria-labelledby="admin-users-title">
       <div className="admin-section-heading">
         <div>
-          <span className="form-eyebrow">Account administration</span>
+          <span className="form-eyebrow">User management</span>
           <h2 id="admin-users-title">Users</h2>
-          <p>Search accounts, manage access, reset credentials, and assign operators.</p>
+          <p>Search users, update access, reset passwords, and assign operators.</p>
         </div>
         <Button variant="secondary" onClick={() => void load()} loading={loading}>
           Refresh

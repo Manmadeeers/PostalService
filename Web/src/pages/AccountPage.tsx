@@ -4,22 +4,20 @@ import { Button } from "../components/Button";
 import { Feedback } from "../components/Feedback";
 import { FormField } from "../components/FormField";
 import { PasswordChecklist } from "../components/PasswordChecklist";
+import { PortalHeader } from "../components/PortalHeader";
 import { ProfileForm } from "../components/ProfileForm";
-import { PostalMark, ThemeToggle } from "../components/AuthShell";
 import { CheckIcon, EditIcon, ShieldIcon, UserIcon } from "../components/Icons";
 import { roleLabel } from "../admin/types";
 import { getErrorMessage } from "../lib/api";
-import { AppLink, navigate } from "../lib/navigation";
 
 export function AccountPage() {
-  const { user, logout, updateProfile, authRequest } = useAuth();
+  const { user, updateProfile, authRequest } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
 
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
@@ -53,40 +51,25 @@ export function AccountPage() {
     }
   };
 
-  const signOut = async () => {
-    setSigningOut(true);
-    await logout();
-    navigate("/login", { replace: true });
-  };
-
   return (
     <main className="account-page">
-      <header className="account-header">
-        <PostalMark />
-        <div className="account-header-actions">
-          {user?.role === "admin" && (
-            <AppLink to="/admin" className="button button-primary">
-              Admin workspace
-            </AppLink>
-          )}
-          <ThemeToggle />
-          <Button variant="secondary" loading={signingOut} onClick={signOut}>
-            Sign out
-          </Button>
-        </div>
-      </header>
+      <PortalHeader
+        links={
+          user?.role === "admin"
+            ? [{ label: "Admin workspace", to: "/admin", primary: true }]
+            : user?.role === "operator"
+              ? [{ label: "Operator workspace", to: "/operator", primary: true }]
+            : user?.role === "client"
+              ? [{ label: "Postal items", to: "/postal-items", primary: true }]
+              : []
+        }
+      />
       <div className="account-content">
         <section className="account-hero">
           <div>
-            <span className="eyebrow">Account center</span>
-            <h1>
-              {user?.fullName
-                ? `Good to see you, ${user.fullName.split(" ")[0]}.`
-                : "Good to see you."}
-            </h1>
-            <p>
-              Manage your sign-in details and account security from one place.
-            </p>
+            <span className="eyebrow">Account</span>
+            <h1>Account settings</h1>
+            <p>Update your profile details and password.</p>
           </div>
           <div className="profile-ticket">
             <span className="profile-avatar">
@@ -125,9 +108,7 @@ export function AccountPage() {
                 </div>
                 <div>
                   <span>Account role</span>
-                  <strong>
-                  {user ? roleLabel(user.role) : "Client"}
-                  </strong>
+                  <strong>{user ? roleLabel(user.role) : "Client"}</strong>
                 </div>
               </div>
               <p className="settings-description">
@@ -194,8 +175,8 @@ export function AccountPage() {
           </div>
           <aside className="account-aside">
             <div>
-              <span className="form-eyebrow">Profile snapshot</span>
-              <h3>Your details, ready for delivery.</h3>
+              <span className="form-eyebrow">Profile details</span>
+              <h3>Saved information</h3>
               <dl className="profile-summary">
                 <div>
                   <dt>Name</dt>

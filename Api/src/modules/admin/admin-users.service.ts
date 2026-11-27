@@ -1,5 +1,7 @@
 import { QueryFailedError, type DataSource, type EntityManager } from 'typeorm';
 import { AuthSessionSchema } from '../../database/schemas/auth-session.schema.js';
+import { PostalItemEventSchema } from '../../database/schemas/postal-item-event.schema.js';
+import { PostalItemSchema } from '../../database/schemas/postal-item.schema.js';
 import {
   UserSchema,
   type User,
@@ -66,7 +68,9 @@ export class AdminUsersService {
 
   async updateEmail(userId: string, email: string): Promise<AdminUser> {
     try {
-      await this.dataSource.getRepository(UserSchema).update({ id: userId }, { email });
+      await this.dataSource
+        .getRepository(UserSchema)
+        .update({ id: userId }, { email });
     } catch (error: unknown) {
       if (this.isUniqueEmailViolation(error)) {
         throw new AppError(
@@ -80,12 +84,18 @@ export class AdminUsersService {
     return this.findOne(userId);
   }
 
-  async updatePassword(userId: string, password: string): Promise<{ message: string }> {
+  async updatePassword(
+    userId: string,
+    password: string,
+  ): Promise<{ message: string }> {
     const repository = this.dataSource.getRepository(UserSchema);
     if (!(await repository.existsBy({ id: userId }))) {
       throw this.userNotFound();
     }
-    await repository.update({ id: userId }, { passwordHash: await hashPassword(password) });
+    await repository.update(
+      { id: userId },
+      { passwordHash: await hashPassword(password) },
+    );
     await this.dataSource
       .getRepository(AuthSessionSchema)
       .update({ userId }, { revokedAt: new Date() });
@@ -109,16 +119,23 @@ export class AdminUsersService {
       if (user.role === 'admin' && role !== 'admin') {
         await this.assertAnotherAdminExists(manager, user.id);
       }
-      await manager.getRepository(UserSchema).update(
-        { id: user.id },
-        { role, officeId: role === 'operator' ? user.officeId : null },
-      );
+      await manager
+        .getRepository(UserSchema)
+        .update(
+          { id: user.id },
+          { role, officeId: role === 'operator' ? user.officeId : null },
+        );
     });
     return this.findOne(userId);
   }
 
-  async assignOffice(userId: string, officeId: string | null): Promise<AdminUser> {
-    const user = await this.dataSource.getRepository(UserSchema).findOneBy({ id: userId });
+  async assignOffice(
+    userId: string,
+    officeId: string | null,
+  ): Promise<AdminUser> {
+    const user = await this.dataSource
+      .getRepository(UserSchema)
+      .findOneBy({ id: userId });
     if (!user) throw this.userNotFound();
     if (user.role !== 'operator') {
       throw new AppError(
@@ -129,17 +146,28 @@ export class AdminUsersService {
     }
     if (
       officeId &&
-      !(await this.dataSource.getRepository(PostOfficeSchema).existsBy({ id: officeId }))
+      !(await this.dataSource
+        .getRepository(PostOfficeSchema)
+        .existsBy({ id: officeId }))
     ) {
       throw new AppError(404, 'Post office not found', 'OFFICE_NOT_FOUND');
     }
-    await this.dataSource.getRepository(UserSchema).update({ id: userId }, { officeId });
+    await this.dataSource
+      .getRepository(UserSchema)
+      .update({ id: userId }, { officeId });
     return this.findOne(userId);
   }
 
-  async delete(actorId: string, userId: string): Promise<{ deletedId: string }> {
+  async delete(
+    actorId: string,
+    userId: string,
+    expectedRole?: UserRole,
+  ): Promise<{ deletedId: string }> {
     await this.dataSource.transaction(async (manager) => {
       const user = await this.lockUser(manager, userId);
+      if (expectedRole && user.role !== expectedRole) {
+        throw new AppError(404, 'Operator not found', 'OPERATOR_NOT_FOUND');
+      }
       if (user.id === actorId) {
         throw new AppError(
           400,
@@ -150,19 +178,42 @@ export class AdminUsersService {
       if (user.role === 'admin') {
         await this.assertAnotherAdminExists(manager, user.id);
       }
+      const sentPostalItems = await manager
+        .getRepository(PostalItemSchema)
+        .countBy({ senderId: user.id });
+      if (sentPostalItems > 0) {
+        throw new AppError(
+          400,
+          'Cannot delete a user who has sent postal items',
+          'USER_HAS_POSTAL_ITEMS',
+        );
+      }
+      const trackingEvents = await manager
+        .getRepository(PostalItemEventSchema)
+        .countBy({ actorUserId: user.id });
+      if (trackingEvents > 0) {
+        throw new AppError(
+          400,
+          'Cannot delete an operator linked to tracking history',
+          'USER_HAS_TRACKING_EVENTS',
+        );
+      }
       await manager.getRepository(UserSchema).delete({ id: user.id });
     });
     return { deletedId: userId };
   }
 
-  private async findOne(userId: string): Promise<AdminUser> {
+  async findOne(userId: string): Promise<AdminUser> {
     const users = await this.list({});
     const user = users.find((candidate) => candidate.id === userId);
     if (!user) throw this.userNotFound();
     return user;
   }
 
-  private async lockUser(manager: EntityManager, userId: string): Promise<User> {
+  private async lockUser(
+    manager: EntityManager,
+    userId: string,
+  ): Promise<User> {
     const user = await manager
       .getRepository(UserSchema)
       .createQueryBuilder('user')
@@ -173,7 +224,10 @@ export class AdminUsersService {
     return user;
   }
 
-  private async assertAnotherAdminExists(manager: EntityManager, userId: string) {
+  private async assertAnotherAdminExists(
+    manager: EntityManager,
+    userId: string,
+  ) {
     const count = await manager
       .getRepository(UserSchema)
       .createQueryBuilder('user')

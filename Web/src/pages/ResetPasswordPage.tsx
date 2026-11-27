@@ -54,8 +54,8 @@ export function ResetPasswordPage({ search }: { search: string }) {
           <CheckIcon />
         </div>
         <FormHeader
-          eyebrow="Password updated"
-          title="Your account is secure"
+          eyebrow="Password reset"
+          title="Password changed"
           description="Your password has been reset and existing sessions have been signed out."
         />
         <AppLink to="/login" className="button button-primary button-full">
@@ -71,9 +71,9 @@ export function ResetPasswordPage({ search }: { search: string }) {
         <KeyIcon />
       </div>
       <FormHeader
-        eyebrow="Secure reset"
-        title="Choose a new password"
-        description="Create a strong password you haven’t used for this account before."
+        eyebrow="Password reset"
+        title="Set a new password"
+        description="Use at least 12 characters."
       />
       <form className="auth-form" onSubmit={submit}>
         {error && <Feedback tone="error">{error}</Feedback>}

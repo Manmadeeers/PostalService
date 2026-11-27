@@ -40,9 +40,9 @@ export function LoginPage() {
   return (
     <div className="form-card">
       <FormHeader
-        eyebrow="Welcome back"
-        title="Sign in to your account"
-        description="Use the email address and password connected to your Postal Service account."
+        eyebrow="Account access"
+        title="Sign in"
+        description="Enter your email address and password."
       />
 
       <form className="auth-form" onSubmit={submit} noValidate>
@@ -90,7 +90,7 @@ export function LoginPage() {
       </form>
 
       <FormFooter>
-        New to Postal Service?{" "}
+        No account?{" "}
         <AppLink to="/register">Create an account</AppLink>
       </FormFooter>
     </div>

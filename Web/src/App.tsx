@@ -7,8 +7,11 @@ import { AdminPage } from "./pages/AdminPage";
 import { ConfirmEmailPage } from "./pages/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LoginPage } from "./pages/LoginPage";
+import { OperatorDashboardPage } from "./pages/OperatorDashboardPage";
+import { PostalItemsPage } from "./pages/PostalItemsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { TrackingPage } from "./pages/TrackingPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 
 function ProtectedAccount() {
@@ -31,11 +34,33 @@ function ProtectedAdmin() {
   return <AdminPage />;
 }
 
+function ProtectedPostalItems() {
+  const { user, isReady } = useAuth();
+  useEffect(() => {
+    if (isReady && !user) navigate("/login", { replace: true });
+    else if (isReady && user?.role !== "client")
+      navigate("/account", { replace: true });
+  }, [isReady, user]);
+  if (!isReady || !user || user.role !== "client") return <LoadingScreen />;
+  return <PostalItemsPage />;
+}
+
+function ProtectedOperator() {
+  const { user, isReady } = useAuth();
+  useEffect(() => {
+    if (isReady && !user) navigate("/login", { replace: true });
+    else if (isReady && user?.role !== "operator")
+      navigate("/account", { replace: true });
+  }, [isReady, user]);
+  if (!isReady || !user || user.role !== "operator") return <LoadingScreen />;
+  return <OperatorDashboardPage />;
+}
+
 function LoadingScreen() {
   return (
     <main className="loading-screen">
       <div className="large-loader" />
-      <p>Preparing your route…</p>
+      <p>Loading…</p>
     </main>
   );
 }
@@ -43,10 +68,9 @@ function LoadingScreen() {
 function NotFoundPage() {
   return (
     <div className="form-card centered-card">
-      <span className="form-eyebrow">Route not found</span>
       <FormHeader
         eyebrow="404"
-        title="This address is off our route"
+        title="Page not found"
         description="The page may have moved, or the address may be incomplete."
       />
       <AppLink to="/login" className="button button-primary button-full">
@@ -61,6 +85,8 @@ export function App() {
 
   if (location.pathname === "/account") return <ProtectedAccount />;
   if (location.pathname === "/admin") return <ProtectedAdmin />;
+  if (location.pathname === "/postal-items") return <ProtectedPostalItems />;
+  if (location.pathname === "/operator") return <ProtectedOperator />;
 
   let page;
   switch (location.pathname) {
@@ -83,9 +109,22 @@ export function App() {
     case "/reset-password":
       page = <ResetPasswordPage search={location.search} />;
       break;
+    case "/tracking":
+      page = <TrackingPage search={location.search} />;
+      break;
     default:
       page = <NotFoundPage />;
   }
 
-  return <AuthShell>{page}</AuthShell>;
+  const trackingStory =
+    location.pathname === "/tracking"
+      ? {
+          label: "Postal tracking",
+          eyebrow: "Postal Service",
+          title: "Postal tracking",
+          description: "Check an item's current status and tracking history.",
+        }
+      : undefined;
+
+  return <AuthShell story={trackingStory}>{page}</AuthShell>;
 }

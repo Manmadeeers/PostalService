@@ -156,3 +156,21 @@ export function ReportIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function PackageIcon(props: IconProps) {
+  return (
+    <svg {...defaults} {...props}>
+      <path d="m4 7 8-4 8 4-8 4-8-4Z" />
+      <path d="M4 7v10l8 4 8-4V7M12 11v10" />
+    </svg>
+  );
+}
+
+export function ClockIcon(props: IconProps) {
+  return (
+    <svg {...defaults} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}

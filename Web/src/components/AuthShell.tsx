@@ -1,10 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AppLink } from "../lib/navigation";
-import { MoonIcon, ShieldIcon, SunIcon } from "./Icons";
+import { MailIcon, MoonIcon, SunIcon } from "./Icons";
 
 type Theme = "light" | "dark";
 
 function getInitialTheme(): Theme {
+  const applied = document.documentElement.dataset.theme;
+  if (applied === "light" || applied === "dark") return applied;
+
   const saved = localStorage.getItem("postal-service.theme");
   if (saved === "light" || saved === "dark") return saved;
   return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -17,6 +20,10 @@ export function ThemeToggle() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "dark" ? "#09131f" : "#f4ebdc");
     localStorage.setItem("postal-service.theme", theme);
   }, [theme]);
 
@@ -37,65 +44,60 @@ export function ThemeToggle() {
   );
 }
 
-export function PostalMark() {
+export function PostalMark({ to = "/login" }: { to?: string }) {
   return (
     <AppLink
-      to="/login"
+      to={to}
       className="postal-mark"
       aria-label="Postal Service home"
     >
-      <span className="postal-mark-icon" aria-hidden="true">
-        <span className="postal-fold" />
-      </span>
-      <span>
-        <strong>Postal Service</strong>
-        <small>Delivered with care</small>
-      </span>
+      <MailIcon className="postal-mark-icon" />
+      <strong>Postal Service</strong>
     </AppLink>
   );
 }
 
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({
+  children,
+  story = {
+    label: "Account access",
+    eyebrow: "Postal Service",
+    title: "Account access",
+    description:
+      "Sign in, create an account, verify your email, or reset your password.",
+  },
+}: {
+  children: ReactNode;
+  story?: {
+    label: string;
+    eyebrow: string;
+    title: string;
+    description: string;
+  };
+}) {
   return (
     <main className="auth-shell">
       <header className="site-header">
         <PostalMark />
-        <ThemeToggle />
+        <div className="site-header-actions">
+          <AppLink to="/tracking" className="button button-quiet auth-track-link">
+            Track item
+          </AppLink>
+          <ThemeToggle />
+        </div>
       </header>
       <div className="auth-stage">
-        <aside className="auth-story" aria-label="Postal Service welcome">
+        <aside className="auth-story" aria-label={story.label}>
           <div className="story-copy">
-            <span className="eyebrow">Your deliveries, one secure place</span>
-            <h1>
-              From our hands
-              <br />
-              to yours.
-            </h1>
-            <p>
-              Track parcels, manage deliveries and keep every important update
-              close at hand.
-            </p>
-          </div>
-          <div className="route-line" aria-hidden="true">
-            <span className="route-pin route-pin-start" />
-            <span className="route-dashes" />
-            <span className="route-truck">▰</span>
-            <span className="route-dashes" />
-            <span className="route-pin route-pin-end" />
-          </div>
-          <div className="security-note">
-            <ShieldIcon />
-            <span>
-              <strong>Protected access</strong>Secure sign-in and private
-              account recovery.
-            </span>
+            <span className="eyebrow">{story.eyebrow}</span>
+            <h1>{story.title}</h1>
+            <p>{story.description}</p>
           </div>
         </aside>
         <section className="auth-panel">{children}</section>
       </div>
       <footer className="site-footer">
         <span>© {new Date().getFullYear()} Postal Service</span>
-        <span>Reliable by route. Personal by nature.</span>
       </footer>
     </main>
   );
