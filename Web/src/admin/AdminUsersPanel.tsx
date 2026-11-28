@@ -6,6 +6,7 @@ import { SelectField } from "../components/SelectField";
 import { getErrorMessage, type UserRole } from "../lib/api";
 import type { AdminUser, PostOffice } from "./types";
 import { roleLabel, USER_ROLES } from "./types";
+import { useI18n } from "../i18n/I18nContext";
 
 interface UserEdit {
   email: string;
@@ -23,6 +24,7 @@ export function AdminUsersPanel({
   currentUserId,
   request,
 }: AdminUsersPanelProps) {
+  const { language, t } = useI18n();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [offices, setOffices] = useState<PostOffice[]>([]);
   const [edits, setEdits] = useState<Record<string, UserEdit>>({});
@@ -52,7 +54,7 @@ export function AdminUsersPanel({
         setOffices(officeResult.offices);
         setEdits({});
       } catch (caught) {
-        setError(getErrorMessage(caught));
+        setError(t(getErrorMessage(caught)));
       } finally {
         setLoading(false);
       }
@@ -90,10 +92,10 @@ export function AdminUsersPanel({
     setMessage("");
     try {
       await action();
-      setMessage(success);
+      setMessage(t(success));
       await load();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
@@ -114,7 +116,7 @@ export function AdminUsersPanel({
   const deleteUser = (user: AdminUser) => {
     if (
       !window.confirm(
-        `Delete ${user.fullName ?? user.email}? This removes their account and active sessions.`,
+        t("Delete {name}? This removes their account and active sessions.", { name: user.fullName ?? user.email }),
       )
     ) {
       return;
@@ -122,7 +124,7 @@ export function AdminUsersPanel({
     void mutate(
       `${user.id}:delete`,
       () => request(`/admin/users/${user.id}`, { method: "DELETE" }),
-      `${user.fullName ?? user.email} was deleted.`,
+      t("{name} was deleted.", { name: user.fullName ?? user.email }),
     );
   };
 
@@ -130,33 +132,33 @@ export function AdminUsersPanel({
     <section className="admin-panel" aria-labelledby="admin-users-title">
       <div className="admin-section-heading">
         <div>
-          <span className="form-eyebrow">User management</span>
-          <h2 id="admin-users-title">Users</h2>
-          <p>Search users, update access, reset passwords, and assign operators.</p>
+          <span className="form-eyebrow">{t("User management")}</span>
+          <h2 id="admin-users-title">{t("Users")}</h2>
+          <p>{t("Search users, update access, reset passwords, and assign operators.")}</p>
         </div>
         <Button variant="secondary" onClick={() => void load()} loading={loading}>
-          Refresh
+          {t("Refresh")}
         </Button>
       </div>
 
       <form className="admin-filters" onSubmit={filter}>
         <SelectField label="Role" value={role} onChange={(event) => setRole(event.target.value)}>
-          <option value="">All roles</option>
+          <option value="">{t("All roles")}</option>
           {USER_ROLES.map((option) => (
-            <option key={option} value={option}>{roleLabel(option)}</option>
+            <option key={option} value={option}>{t(roleLabel(option))}</option>
           ))}
         </SelectField>
         <FormField label="Email contains" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" />
         <FormField label="Name contains" value={name} onChange={(event) => setName(event.target.value)} placeholder="Full name" />
         <div className="admin-filter-actions">
-          <Button type="submit">Apply filters</Button>
-          <Button type="button" variant="quiet" onClick={clearFilters}>Clear</Button>
+          <Button type="submit">{t("Apply filters")}</Button>
+          <Button type="button" variant="quiet" onClick={clearFilters}>{t("Clear")}</Button>
         </div>
       </form>
 
       {error && <Feedback tone="error">{error}</Feedback>}
       {message && <Feedback tone="success">{message}</Feedback>}
-      {!loading && users.length === 0 && <div className="admin-empty">No users match these filters.</div>}
+      {!loading && users.length === 0 && <div className="admin-empty">{t("No users match these filters.")}</div>}
 
       <div className="admin-card-grid">
         {users.map((user) => {
@@ -166,16 +168,16 @@ export function AdminUsersPanel({
             <article className="admin-card user-admin-card" key={user.id}>
               <header className="admin-card-header">
                 <div>
-                  <span className={`admin-role admin-role-${user.role}`}>{roleLabel(user.role)}</span>
-                  <h3>{user.fullName ?? "Unnamed user"}</h3>
+                  <span className={`admin-role admin-role-${user.role}`}>{t(roleLabel(user.role))}</span>
+                  <h3>{user.fullName ?? t("Unnamed user")}</h3>
                   <p>{user.email}</p>
                 </div>
-                {isSelf && <span className="current-user-chip">You</span>}
+                {isSelf && <span className="current-user-chip">{t("You")}</span>}
               </header>
               <div className="admin-card-meta">
-                <span>{user.emailVerified ? "Verified email" : "Email pending"}</span>
-                <span>Joined {new Date(user.createdAt).toLocaleDateString()}</span>
-                {user.officePostIndex && <span>Office {user.officePostIndex}</span>}
+                <span>{t(user.emailVerified ? "Verified email" : "Email pending")}</span>
+                <span>{t("Joined {date}", { date: new Date(user.createdAt).toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB") })}</span>
+                {user.officePostIndex && <span>{t("Office {postIndex}", { postIndex: user.officePostIndex })}</span>}
               </div>
 
               <div className="admin-card-section">
@@ -187,14 +189,14 @@ export function AdminUsersPanel({
                   onClick={() => void mutate(
                     `${user.id}:email`,
                     () => request(`/admin/users/${user.id}/email`, { method: "PATCH", body: JSON.stringify({ email: edit.email }) }),
-                    `Email updated for ${user.fullName ?? user.email}.`,
+                    t("Email updated for {name}.", { name: user.fullName ?? user.email }),
                   )}
-                >Save email</Button>
+                >{t("Save email")}</Button>
               </div>
 
               <div className="admin-card-section">
                 <SelectField label="Role" value={edit.role} disabled={isSelf} onChange={(event) => setEdit(user, "role", event.target.value)}>
-                  {USER_ROLES.map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
+                  {USER_ROLES.map((option) => <option key={option} value={option}>{t(roleLabel(option))}</option>)}
                 </SelectField>
                 <Button
                   variant="secondary"
@@ -203,15 +205,15 @@ export function AdminUsersPanel({
                   onClick={() => void mutate(
                     `${user.id}:role`,
                     () => request(`/admin/users/${user.id}/role`, { method: "PATCH", body: JSON.stringify({ role: edit.role }) }),
-                    `Role updated for ${user.fullName ?? user.email}.`,
+                    t("Role updated for {name}.", { name: user.fullName ?? user.email }),
                   )}
-                >Save role</Button>
+                >{t("Save role")}</Button>
               </div>
 
               {edit.role === "operator" && (
                 <div className="admin-card-section">
                   <SelectField label="Assigned post office" value={edit.officeId} onChange={(event) => setEdit(user, "officeId", event.target.value)}>
-                    <option value="">Not assigned</option>
+                    <option value="">{t("Not assigned")}</option>
                     {offices.map((office) => <option key={office.id} value={office.id}>{office.postIndex} — {office.address}</option>)}
                   </SelectField>
                   <Button
@@ -221,9 +223,9 @@ export function AdminUsersPanel({
                     onClick={() => void mutate(
                       `${user.id}:office`,
                       () => request(`/admin/users/${user.id}/office`, { method: "PATCH", body: JSON.stringify({ officeId: edit.officeId || null }) }),
-                      `Office assignment updated for ${user.fullName ?? user.email}.`,
+                      t("Office assignment updated for {name}.", { name: user.fullName ?? user.email }),
                     )}
-                  >Save office</Button>
+                  >{t("Save office")}</Button>
                 </div>
               )}
 
@@ -236,13 +238,13 @@ export function AdminUsersPanel({
                   onClick={() => void mutate(
                     `${user.id}:password`,
                     () => request(`/admin/users/${user.id}/password`, { method: "PATCH", body: JSON.stringify({ password: edit.password }) }),
-                    `Password reset for ${user.fullName ?? user.email}; their sessions were revoked.`,
+                    t("Password reset for {name}; their sessions were revoked.", { name: user.fullName ?? user.email }),
                   )}
-                >Reset password</Button>
+                >{t("Reset password")}</Button>
               </div>
 
               <Button variant="danger" fullWidth disabled={isSelf} loading={busy === `${user.id}:delete`} onClick={() => deleteUser(user)}>
-                Delete user
+                {t("Delete user")}
               </Button>
             </article>
           );

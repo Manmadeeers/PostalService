@@ -191,6 +191,19 @@ a:hover {
 .theme-icon svg {
   width: 16px;
 }
+.language-code {
+  display: grid;
+  place-items: center;
+  min-width: 29px;
+  height: 29px;
+  padding-inline: 5px;
+  border-radius: 7px;
+  color: var(--navy);
+  background: var(--navy-soft);
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+}
 
 .auth-stage {
   width: min(1200px, 100%);

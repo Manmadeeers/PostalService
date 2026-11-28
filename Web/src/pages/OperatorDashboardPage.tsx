@@ -7,6 +7,7 @@ import { ApiError, getErrorMessage } from "../lib/api";
 import { AppLink } from "../lib/navigation";
 import { OperatorQueue } from "../operator/OperatorQueue";
 import type { OperatorDashboard } from "../operator/types";
+import { useI18n } from "../i18n/I18nContext";
 
 function SummaryCard({
   label,
@@ -32,6 +33,7 @@ function SummaryCard({
 }
 
 export function OperatorDashboardPage() {
+  const { t } = useI18n();
   const { authRequest } = useAuth();
   const [dashboard, setDashboard] = useState<OperatorDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,7 @@ export function OperatorDashboardPage() {
       setOfficeRequired(
         caught instanceof ApiError && caught.code === "OPERATOR_OFFICE_REQUIRED",
       );
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setLoading(false);
     }
@@ -71,15 +73,15 @@ export function OperatorDashboardPage() {
       <div className="postal-content operator-content">
         <section className="operator-hero">
           <div>
-            <span className="eyebrow">Postal operations</span>
-            <h1>Operator workspace</h1>
-            <p>Process postal items assigned to your post office.</p>
+            <span className="eyebrow">{t("Postal operations")}</span>
+            <h1>{t("Operator workspace")}</h1>
+            <p>{t("Process postal items assigned to your post office.")}</p>
           </div>
           {dashboard && (
             <div className="operator-office-ticket">
               <span className="operator-office-icon"><BuildingIcon /></span>
               <div>
-                <span>Assigned post office</span>
+                <span>{t("Assigned post office")}</span>
                 <strong>{dashboard.office.postIndex}</strong>
                 <p>{dashboard.office.address}</p>
                 {dashboard.office.phone && <small>{dashboard.office.phone}</small>}
@@ -89,9 +91,9 @@ export function OperatorDashboardPage() {
         </section>
 
         {loading && !dashboard && (
-          <section className="postal-panel operator-loading" aria-label="Loading operator workspace">
+          <section className="postal-panel operator-loading" aria-label={t("Loading operator workspace")}>
             <div className="large-loader" />
-            <p>Loading your post office…</p>
+            <p>{t("Loading your post office…")}</p>
           </section>
         )}
 
@@ -100,9 +102,8 @@ export function OperatorDashboardPage() {
             <Feedback tone="error">{error}</Feedback>
             {officeRequired && (
               <p>
-                An administrator must assign your operator account to a post office
-                before you can process postal items. You can still update your details
-                in <AppLink to="/account">account settings</AppLink>.
+                {t("An administrator must assign your operator account to a post office before you can process postal items. You can still update your details in")}{" "}
+                <AppLink to="/account">{t("account settings")}</AppLink>.
               </p>
             )}
           </section>
@@ -110,29 +111,29 @@ export function OperatorDashboardPage() {
 
         {dashboard && (
           <>
-            <section className="operator-summary-grid" aria-label="Post office summary">
+            <section className="operator-summary-grid" aria-label={t("Post office summary")}>
               <SummaryCard
-                label="Open tasks"
+                label={t("Open tasks")}
                 value={dashboard.summary.openTasks}
-                note="Items with an available office action"
+                note={t("Items with an available office action")}
                 icon={<PackageIcon />}
               />
               <SummaryCard
-                label="Incoming"
+                label={t("Incoming")}
                 value={dashboard.summary.incomingItems}
-                note="Items currently in transit here"
+                note={t("Items currently in transit here")}
                 icon={<BuildingIcon />}
               />
               <SummaryCard
-                label="Ready for pickup"
+                label={t("Ready for pickup")}
                 value={dashboard.summary.readyForPickup}
-                note="Items waiting for collection"
+                note={t("Items waiting for collection")}
                 icon={<PackageIcon />}
               />
               <SummaryCard
-                label="Processed today"
+                label={t("Processed today")}
                 value={dashboard.summary.processedToday}
-                note="Status updates recorded by you"
+                note={t("Status updates recorded by you")}
                 icon={<ClockIcon />}
               />
             </section>

@@ -22,6 +22,7 @@ import {
   type OperatorPostalItemDetail,
   type OperatorPostalItemListResponse,
 } from "./types";
+import { useI18n } from "../i18n/I18nContext";
 
 interface Filters {
   direction: OperatorDirection;
@@ -49,6 +50,7 @@ export function OperatorQueue({
   reloadKey: number;
   onItemUpdated(): void;
 }) {
+  const { language, t } = useI18n();
   const [draft, setDraft] = useState<Filters>(INITIAL_FILTERS);
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
@@ -79,7 +81,7 @@ export function OperatorQueue({
       setItems(result.items);
       setPagination(result.pagination);
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setLoading(false);
     }
@@ -117,7 +119,7 @@ export function OperatorQueue({
         ),
       );
     } catch (caught) {
-      setDetailError(getErrorMessage(caught));
+      setDetailError(t(getErrorMessage(caught)));
     } finally {
       setDetailLoading(false);
     }
@@ -143,12 +145,12 @@ export function OperatorQueue({
     <section className="postal-panel operator-queue" aria-labelledby="operator-queue-title">
       <header className="postal-section-heading">
         <div>
-          <span className="form-eyebrow">Office queue</span>
-          <h2 id="operator-queue-title">Postal items</h2>
-          <p>Review items visible to your post office and record their next status.</p>
+          <span className="form-eyebrow">{t("Office queue")}</span>
+          <h2 id="operator-queue-title">{t("Postal items")}</h2>
+          <p>{t("Review items visible to your post office and record their next status.")}</p>
         </div>
         <Button variant="secondary" loading={loading} onClick={() => void load()}>
-          Refresh
+          {t("Refresh")}
         </Button>
       </header>
 
@@ -166,7 +168,7 @@ export function OperatorQueue({
           {(["all", "current", "incoming", "outgoing"] as const).map(
             (direction) => (
               <option key={direction} value={direction}>
-                {directionLabel(direction)}
+                {t(directionLabel(direction))}
               </option>
             ),
           )}
@@ -181,9 +183,9 @@ export function OperatorQueue({
             }))
           }
         >
-          <option value="">All statuses</option>
+          <option value="">{t("All statuses")}</option>
           {POSTAL_ITEM_STATUSES.map((status) => (
-            <option key={status} value={status}>{statusLabel(status)}</option>
+            <option key={status} value={status}>{t(statusLabel(status))}</option>
           ))}
         </SelectField>
         <FormField
@@ -205,8 +207,8 @@ export function OperatorQueue({
           }
         />
         <div className="postal-filter-actions">
-          <Button type="submit">Apply</Button>
-          <Button type="button" variant="quiet" onClick={clearFilters}>Clear</Button>
+          <Button type="submit">{t("Apply")}</Button>
+          <Button type="button" variant="quiet" onClick={clearFilters}>{t("Clear")}</Button>
         </div>
       </form>
 
@@ -214,8 +216,8 @@ export function OperatorQueue({
       {!loading && !error && items.length === 0 && (
         <div className="postal-empty">
           <PackageIcon />
-          <strong>No postal items found</strong>
-          <p>There are no office items matching the selected filters.</p>
+          <strong>{t("No postal items found")}</strong>
+          <p>{t("There are no office items matching the selected filters.")}</p>
         </div>
       )}
 
@@ -223,27 +225,27 @@ export function OperatorQueue({
         {items.map((item) => (
           <article className="operator-item-card" key={item.id}>
             <header>
-              <span className="postal-scope-chip">{itemOfficeLabel(item, officeId)}</span>
+              <span className="postal-scope-chip">{t(itemOfficeLabel(item, officeId))}</span>
               <PostalItemStatusBadge status={item.status} />
             </header>
             <div className="postal-item-number">
               <PackageIcon />
               <div>
-                <span>{item.type.name}</span>
+                <span>{t(item.type.name)}</span>
                 <h3>{item.trackingNumber}</h3>
               </div>
             </div>
             <dl className="operator-card-parties">
-              <div><dt>Sender</dt><dd>{item.sender.fullName}</dd></div>
-              <div><dt>Recipient</dt><dd>{item.recipient.fullName}</dd></div>
+              <div><dt>{t("Sender")}</dt><dd>{item.sender.fullName}</dd></div>
+              <div><dt>{t("Recipient")}</dt><dd>{item.recipient.fullName}</dd></div>
             </dl>
             <dl className="postal-card-details">
-              <div><dt>Current office</dt><dd>{item.currentOffice.postIndex}</dd></div>
-              <div><dt>Weight</dt><dd>{formatWeight(item.weightGrams)}</dd></div>
-              <div><dt>Updated</dt><dd>{formatDateTime(item.updatedAt)}</dd></div>
+              <div><dt>{t("Current office")}</dt><dd>{item.currentOffice.postIndex}</dd></div>
+              <div><dt>{t("Weight")}</dt><dd>{formatWeight(item.weightGrams, language)}</dd></div>
+              <div><dt>{t("Updated")}</dt><dd>{formatDateTime(item.updatedAt, language)}</dd></div>
               <div>
-                <dt>Available actions</dt>
-                <dd>{item.allowedTransitions.length || "None"}</dd>
+                <dt>{t("Available actions")}</dt>
+                <dd>{item.allowedTransitions.length || t("None")}</dd>
               </div>
             </dl>
             <div className="postal-card-route">
@@ -252,28 +254,28 @@ export function OperatorQueue({
               <span>{item.destinationOffice.postIndex}</span>
             </div>
             <Button variant="secondary" fullWidth onClick={() => void openDetail(item)}>
-              View and process
+              {t("View and process")}
             </Button>
           </article>
         ))}
       </div>
 
       {pagination.pages > 1 && (
-        <nav className="postal-pagination" aria-label="Operator queue pages">
+        <nav className="postal-pagination" aria-label={t("Operator queue pages")}>
           <Button
             variant="secondary"
             disabled={page <= 1 || loading}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
           >
-            Previous
+            {t("Previous")}
           </Button>
-          <span>Page {pagination.page} of {pagination.pages} · {pagination.total} items</span>
+          <span>{t("Page {page} of {pages} · {total} items", { page: pagination.page, pages: pagination.pages, total: pagination.total })}</span>
           <Button
             variant="secondary"
             disabled={page >= pagination.pages || loading}
             onClick={() => setPage((current) => current + 1)}
           >
-            Next
+            {t("Next")}
           </Button>
         </nav>
       )}

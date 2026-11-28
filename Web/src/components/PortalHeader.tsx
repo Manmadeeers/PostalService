@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { AppLink, navigate } from "../lib/navigation";
-import { PostalMark, ThemeToggle } from "./AuthShell";
+import { useI18n } from "../i18n/I18nContext";
+import { LanguageToggle, PostalMark, ThemeToggle } from "./AuthShell";
 import { Button } from "./Button";
 
 export interface PortalHeaderLink {
@@ -18,6 +19,7 @@ export function PortalHeader({
   className?: string;
 }) {
   const { logout } = useAuth();
+  const { t } = useI18n();
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -39,12 +41,13 @@ export function PortalHeader({
             to={link.to}
             className={`button button-${link.primary ? "primary" : "secondary"}`}
           >
-            {link.label}
+            {t(link.label)}
           </AppLink>
         ))}
+        <LanguageToggle />
         <ThemeToggle />
         <Button variant="secondary" loading={signingOut} onClick={signOut}>
-          Sign out
+          {t("Sign out")}
         </Button>
       </div>
     </header>

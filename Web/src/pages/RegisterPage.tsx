@@ -7,6 +7,7 @@ import { PasswordChecklist } from "../components/PasswordChecklist";
 import { TextAreaField } from "../components/TextAreaField";
 import { apiRequest, getErrorMessage, type User } from "../lib/api";
 import { AppLink, navigate } from "../lib/navigation";
+import { useI18n } from "../i18n/I18nContext";
 
 interface RegistrationResult {
   user: User;
@@ -14,6 +15,7 @@ interface RegistrationResult {
 }
 
 export function RegisterPage() {
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -27,11 +29,11 @@ export function RegisterPage() {
     event.preventDefault();
     setError("");
     if (password.length < 12) {
-      setError("Choose a password with at least 12 characters.");
+      setError(t("Choose a password with at least 12 characters."));
       return;
     }
     if (password !== confirmPassword) {
-      setError("The passwords do not match.");
+      setError(t("The passwords do not match."));
       return;
     }
     setSubmitting(true);
@@ -50,7 +52,7 @@ export function RegisterPage() {
         `/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`,
       );
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
     }
@@ -106,7 +108,7 @@ export function RegisterPage() {
           onChange={(event) => setConfirmPassword(event.target.value)}
           error={
             confirmPassword && password !== confirmPassword
-              ? "Passwords do not match."
+              ? t("Passwords do not match.")
               : undefined
           }
           required
@@ -135,11 +137,11 @@ export function RegisterPage() {
           />
         </div>
         <Button type="submit" fullWidth loading={submitting}>
-          Create account
+          {t("Create account")}
         </Button>
       </form>
       <FormFooter>
-        Already have an account? <AppLink to="/login">Sign in</AppLink>
+        {t("Already have an account?")} <AppLink to="/login">{t("Sign in")}</AppLink>
       </FormFooter>
     </div>
   );

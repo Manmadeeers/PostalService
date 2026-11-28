@@ -6,6 +6,7 @@ import { SelectField } from "../components/SelectField";
 import { TextAreaField } from "../components/TextAreaField";
 import { getErrorMessage } from "../lib/api";
 import type { AdminUser, PostOffice } from "./types";
+import { useI18n } from "../i18n/I18nContext";
 
 interface OperatorValues {
   email: string;
@@ -33,6 +34,7 @@ export function AdminOperatorsPanel({
 }: {
   request<T>(path: string, init?: RequestInit): Promise<T>;
 }) {
+  const { language, t } = useI18n();
   const [operators, setOperators] = useState<AdminUser[]>([]);
   const [offices, setOffices] = useState<PostOffice[]>([]);
   const [edits, setEdits] = useState<Record<string, OperatorValues>>({});
@@ -63,7 +65,7 @@ export function AdminOperatorsPanel({
         setEdits({});
         setPasswords({});
       } catch (caught) {
-        setError(getErrorMessage(caught));
+        setError(t(getErrorMessage(caught)));
       } finally {
         setLoading(false);
       }
@@ -114,10 +116,10 @@ export function AdminOperatorsPanel({
         }),
       });
       setDraft(EMPTY_OPERATOR);
-      setMessage("Operator account created and ready to sign in.");
+      setMessage(t("Operator account created and ready to sign in."));
       await load();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
@@ -139,10 +141,10 @@ export function AdminOperatorsPanel({
           officeId: values.officeId || null,
         }),
       });
-      setMessage(`${values.fullName} was updated.`);
+      setMessage(t("{name} was updated.", { name: values.fullName }));
       await load();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
@@ -159,11 +161,9 @@ export function AdminOperatorsPanel({
         body: JSON.stringify({ password }),
       });
       setPasswords((current) => ({ ...current, [operator.id]: "" }));
-      setMessage(
-        `Password reset for ${operator.fullName ?? operator.email}; active sessions were revoked.`,
-      );
+      setMessage(t("Password reset for {name}; active sessions were revoked.", { name: operator.fullName ?? operator.email }));
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
@@ -172,7 +172,7 @@ export function AdminOperatorsPanel({
   const deleteOperator = async (operator: AdminUser) => {
     if (
       !window.confirm(
-        `Delete operator ${operator.fullName ?? operator.email}? This cannot be undone.`,
+        t("Delete operator {name}? This cannot be undone.", { name: operator.fullName ?? operator.email }),
       )
     ) {
       return;
@@ -182,10 +182,10 @@ export function AdminOperatorsPanel({
     setMessage("");
     try {
       await request(`/admin/operators/${operator.id}`, { method: "DELETE" });
-      setMessage(`${operator.fullName ?? operator.email} was deleted.`);
+      setMessage(t("{name} was deleted.", { name: operator.fullName ?? operator.email }));
       await load();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
@@ -201,19 +201,16 @@ export function AdminOperatorsPanel({
     <section className="admin-panel" aria-labelledby="admin-operators-title">
       <div className="admin-section-heading">
         <div>
-          <span className="form-eyebrow">Operator management</span>
-          <h2 id="admin-operators-title">Operators</h2>
-          <p>
-            Create operator accounts, maintain their details, and control
-            post-office assignments.
-          </p>
+          <span className="form-eyebrow">{t("Operator management")}</span>
+          <h2 id="admin-operators-title">{t("Operators")}</h2>
+          <p>{t("Create operator accounts, maintain their details, and control post-office assignments.")}</p>
         </div>
         <Button
           variant="secondary"
           onClick={() => void load()}
           loading={loading}
         >
-          Refresh
+          {t("Refresh")}
         </Button>
       </div>
 
@@ -237,9 +234,9 @@ export function AdminOperatorsPanel({
           placeholder="Full name"
         />
         <div className="admin-filter-actions">
-          <Button type="submit">Apply filters</Button>
+          <Button type="submit">{t("Apply filters")}</Button>
           <Button type="button" variant="quiet" onClick={clearFilters}>
-            Clear
+            {t("Clear")}
           </Button>
         </div>
       </form>
@@ -249,11 +246,10 @@ export function AdminOperatorsPanel({
 
       <form className="admin-create-card" onSubmit={createOperator}>
         <div className="admin-create-heading">
-          <span className="form-eyebrow">New employee account</span>
-          <h3>Add an operator</h3>
+          <span className="form-eyebrow">{t("New employee account")}</span>
+          <h3>{t("Add an operator")}</h3>
           <p className="admin-create-note">
-            Admin-created operator emails are trusted immediately. Share the
-            temporary password securely.
+            {t("Admin-created operator emails are trusted immediately. Share the temporary password securely.")}
           </p>
         </div>
         <div className="operator-create-fields">
@@ -315,7 +311,7 @@ export function AdminOperatorsPanel({
               }))
             }
           >
-            <option value="">Not assigned</option>
+            <option value="">{t("Not assigned")}</option>
             {offices.map((office) => (
               <option key={office.id} value={office.id}>
                 {office.postIndex} — {office.address}
@@ -337,12 +333,12 @@ export function AdminOperatorsPanel({
           />
         </div>
         <Button type="submit" loading={busy === "create"}>
-          Create operator
+          {t("Create operator")}
         </Button>
       </form>
 
       {!loading && operators.length === 0 && (
-        <div className="admin-empty">No operators match these filters.</div>
+        <div className="admin-empty">{t("No operators match these filters.")}</div>
       )}
       <div className="admin-card-grid">
         {operators.map((operator) => {
@@ -363,23 +359,23 @@ export function AdminOperatorsPanel({
               <header className="admin-card-header">
                 <div>
                   <span className="admin-role admin-role-operator">
-                    Operator
+                    {t("Operator")}
                   </span>
-                  <h3>{operator.fullName ?? "Unnamed operator"}</h3>
+                  <h3>{operator.fullName ?? t("Unnamed operator")}</h3>
                   <p>{operator.email}</p>
                 </div>
               </header>
               <div className="admin-card-meta">
                 <span>
-                  {operator.emailVerified ? "Verified email" : "Email pending"}
+                  {t(operator.emailVerified ? "Verified email" : "Email pending")}
                 </span>
                 <span>
                   {operator.officePostIndex
-                    ? `Office ${operator.officePostIndex}`
-                    : "No office assigned"}
+                    ? t("Office {postIndex}", { postIndex: operator.officePostIndex })
+                    : t("No office assigned")}
                 </span>
                 <span>
-                  Joined {new Date(operator.createdAt).toLocaleDateString()}
+                  {t("Joined {date}", { date: new Date(operator.createdAt).toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB") })}
                 </span>
               </div>
 
@@ -420,7 +416,7 @@ export function AdminOperatorsPanel({
                     setOperatorField(operator, "officeId", event.target.value)
                   }
                 >
-                  <option value="">Not assigned</option>
+                  <option value="">{t("Not assigned")}</option>
                   {offices.map((office) => (
                     <option key={office.id} value={office.id}>
                       {office.postIndex} — {office.address}
@@ -444,7 +440,7 @@ export function AdminOperatorsPanel({
                 disabled={!dirty || !values.fullName.trim()}
                 onClick={() => void saveOperator(operator)}
               >
-                Save operator
+                {t("Save operator")}
               </Button>
 
               <div className="admin-card-section">
@@ -469,7 +465,7 @@ export function AdminOperatorsPanel({
                   disabled={password.length < 12}
                   onClick={() => void resetPassword(operator)}
                 >
-                  Reset password
+                  {t("Reset password")}
                 </Button>
               </div>
 
@@ -479,7 +475,7 @@ export function AdminOperatorsPanel({
                 loading={busy === `${operator.id}:delete`}
                 onClick={() => void deleteOperator(operator)}
               >
-                Delete operator
+                {t("Delete operator")}
               </Button>
             </article>
           );

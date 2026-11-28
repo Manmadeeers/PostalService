@@ -6,8 +6,10 @@ import { Feedback } from "../components/Feedback";
 import { FormField } from "../components/FormField";
 import { ApiError, getErrorMessage } from "../lib/api";
 import { AppLink, navigate } from "../lib/navigation";
+import { useI18n } from "../i18n/I18nContext";
 
 export function LoginPage() {
+  const { t } = useI18n();
   const { login, user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +33,7 @@ export function LoginPage() {
       setUnverified(
         caught instanceof ApiError && caught.code === "EMAIL_NOT_VERIFIED",
       );
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
     }
@@ -54,7 +56,7 @@ export function LoginPage() {
                 to={`/verify-email?email=${encodeURIComponent(email)}`}
                 className="inline-link"
               >
-                Send a new verification email
+                {t("Send a new verification email")}
               </AppLink>
             )}
           </Feedback>
@@ -81,17 +83,17 @@ export function LoginPage() {
             required
           />
           <AppLink to="/forgot-password" className="field-action">
-            Forgot password?
+            {t("Forgot password?")}
           </AppLink>
         </div>
         <Button type="submit" fullWidth loading={submitting}>
-          Sign in
+          {t("Sign in")}
         </Button>
       </form>
 
       <FormFooter>
-        No account?{" "}
-        <AppLink to="/register">Create an account</AppLink>
+        {t("No account?")}{" "}
+        <AppLink to="/register">{t("Create an account")}</AppLink>
       </FormFooter>
     </div>
   );

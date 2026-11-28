@@ -5,14 +5,16 @@ import { Feedback } from "../components/Feedback";
 import { CheckIcon, MailIcon } from "../components/Icons";
 import { apiRequest, getErrorMessage } from "../lib/api";
 import { AppLink } from "../lib/navigation";
+import { useI18n } from "../i18n/I18nContext";
 
 type State = "loading" | "success" | "error";
 
 export function ConfirmEmailPage({ search }: { search: string }) {
+  const { t } = useI18n();
   const token = new URLSearchParams(search).get("token");
   const [state, setState] = useState<State>(token ? "loading" : "error");
   const [error, setError] = useState(
-    token ? "" : "This verification link is incomplete.",
+    token ? "" : t("This verification link is incomplete."),
   );
 
   useEffect(() => {
@@ -23,7 +25,7 @@ export function ConfirmEmailPage({ search }: { search: string }) {
     })
       .then(() => setState("success"))
       .catch((caught) => {
-        setError(getErrorMessage(caught));
+        setError(t(getErrorMessage(caught)));
         setState("error");
       });
   }, [token]);
@@ -42,7 +44,7 @@ export function ConfirmEmailPage({ search }: { search: string }) {
             title="Confirming your email"
             description="Please wait while the verification link is checked."
           />
-          <div className="large-loader" aria-label="Confirming email" />
+          <div className="large-loader" aria-label={t("Confirming email")} />
         </>
       )}
       {state === "success" && (
@@ -53,7 +55,7 @@ export function ConfirmEmailPage({ search }: { search: string }) {
             description="You can now sign in."
           />
           <AppLink to="/login" className="button button-primary button-full">
-            Continue to sign in
+            {t("Continue to sign in")}
           </AppLink>
         </>
       )}
@@ -70,14 +72,14 @@ export function ConfirmEmailPage({ search }: { search: string }) {
               to="/verify-email"
               className="button button-primary button-full"
             >
-              Request a new link
+              {t("Request a new link")}
             </AppLink>
             <Button
               variant="quiet"
               fullWidth
               onClick={() => window.location.reload()}
             >
-              Try this link again
+              {t("Try this link again")}
             </Button>
           </div>
         </>

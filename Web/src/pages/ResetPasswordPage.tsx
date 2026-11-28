@@ -7,14 +7,16 @@ import { CheckIcon, KeyIcon } from "../components/Icons";
 import { PasswordChecklist } from "../components/PasswordChecklist";
 import { apiRequest, getErrorMessage } from "../lib/api";
 import { AppLink } from "../lib/navigation";
+import { useI18n } from "../i18n/I18nContext";
 
 export function ResetPasswordPage({ search }: { search: string }) {
+  const { t } = useI18n();
   const token = new URLSearchParams(search).get("token");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState(
-    token ? "" : "This password reset link is incomplete.",
+    token ? "" : t("This password reset link is incomplete."),
   );
   const [submitting, setSubmitting] = useState(false);
 
@@ -22,15 +24,15 @@ export function ResetPasswordPage({ search }: { search: string }) {
     event.preventDefault();
     setError("");
     if (!token) {
-      setError("This password reset link is incomplete.");
+      setError(t("This password reset link is incomplete."));
       return;
     }
     if (password.length < 12) {
-      setError("Choose a password with at least 12 characters.");
+      setError(t("Choose a password with at least 12 characters."));
       return;
     }
     if (password !== confirmPassword) {
-      setError("The passwords do not match.");
+      setError(t("The passwords do not match."));
       return;
     }
     setSubmitting(true);
@@ -41,7 +43,7 @@ export function ResetPasswordPage({ search }: { search: string }) {
       });
       setSuccess(true);
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
     }
@@ -59,7 +61,7 @@ export function ResetPasswordPage({ search }: { search: string }) {
           description="Your password has been reset and existing sessions have been signed out."
         />
         <AppLink to="/login" className="button button-primary button-full">
-          Sign in with new password
+          {t("Sign in with new password")}
         </AppLink>
       </div>
     );
@@ -100,13 +102,13 @@ export function ResetPasswordPage({ search }: { search: string }) {
           disabled={!token}
           error={
             confirmPassword && confirmPassword !== password
-              ? "Passwords do not match."
+              ? t("Passwords do not match.")
               : undefined
           }
           required
         />
         <Button type="submit" fullWidth loading={submitting} disabled={!token}>
-          Reset password
+          {t("Reset password")}
         </Button>
       </form>
     </div>

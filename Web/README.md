@@ -19,6 +19,13 @@ npm run dev
 The app uses `http://127.0.0.1:3000` by default. To use another API origin,
 copy `.env.example` to `.env.local` and change `VITE_API_URL`.
 
+## Localization
+
+The interface supports English and Russian. English is the default, and the
+selected language is saved in the browser. To change the product default later,
+update `DEFAULT_LANGUAGE` in `src/i18n/config.ts`. Russian strings are kept in
+`src/i18n/translations.ts`.
+
 ## Routes
 
 | Route                     | Purpose                                   |

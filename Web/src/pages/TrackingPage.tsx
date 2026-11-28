@@ -12,8 +12,10 @@ import {
   formatDateTime,
   type PublicTracking,
 } from "../postal-items/types";
+import { useI18n } from "../i18n/I18nContext";
 
 export function TrackingPage({ search }: { search: string }) {
+  const { language, t } = useI18n();
   const initialTracking = new URLSearchParams(search).get("tracking") ?? "";
   const [trackingNumber, setTrackingNumber] = useState(initialTracking);
   const [tracking, setTracking] = useState<PublicTracking | null>(null);
@@ -26,7 +28,7 @@ export function TrackingPage({ search }: { search: string }) {
     setTracking(null);
     const normalized = trackingNumber.trim().toUpperCase();
     if (!/^PS[A-Z0-9]{12}$/.test(normalized)) {
-      setError("Enter a tracking number in the format PS followed by 12 letters or digits.");
+      setError(t("Enter a tracking number in the format PS followed by 12 letters or digits."));
       return;
     }
     setLoading(true);
@@ -37,7 +39,7 @@ export function TrackingPage({ search }: { search: string }) {
       setTrackingNumber(normalized);
       setTracking(result.tracking);
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setLoading(false);
     }
@@ -61,7 +63,7 @@ export function TrackingPage({ search }: { search: string }) {
           onChange={(event) => setTrackingNumber(event.target.value.toUpperCase())}
           required
         />
-        <Button type="submit" loading={loading}>Track item</Button>
+        <Button type="submit" loading={loading}>{t("Track item")}</Button>
       </form>
 
       {error && <Feedback tone="error">{error}</Feedback>}
@@ -81,10 +83,10 @@ export function TrackingPage({ search }: { search: string }) {
           <div className="public-tracking-route">
             <BuildingIcon />
             <dl>
-              <div><dt>Origin</dt><dd>{tracking.originOffice.postIndex}</dd></div>
-              <div><dt>Current office</dt><dd>{tracking.currentOffice.postIndex}</dd></div>
-              <div><dt>Destination</dt><dd>{tracking.destinationOffice.postIndex}</dd></div>
-              <div><dt>Updated</dt><dd>{formatDateTime(tracking.updatedAt)}</dd></div>
+              <div><dt>{t("Origin")}</dt><dd>{tracking.originOffice.postIndex}</dd></div>
+              <div><dt>{t("Current office")}</dt><dd>{tracking.currentOffice.postIndex}</dd></div>
+              <div><dt>{t("Destination")}</dt><dd>{tracking.destinationOffice.postIndex}</dd></div>
+              <div><dt>{t("Updated")}</dt><dd>{formatDateTime(tracking.updatedAt, language)}</dd></div>
             </dl>
           </div>
           <TrackingTimeline history={tracking.history} />
@@ -92,7 +94,7 @@ export function TrackingPage({ search }: { search: string }) {
       )}
 
       <FormFooter>
-        <AppLink to="/login">Sign in</AppLink> to view postal items linked to your account.
+        <AppLink to="/login">{t("Sign in")}</AppLink> {t("to view postal items linked to your account.")}
       </FormFooter>
     </div>
   );

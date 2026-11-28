@@ -6,8 +6,10 @@ import { FormField } from "../components/FormField";
 import { MailIcon } from "../components/Icons";
 import { apiRequest, getErrorMessage } from "../lib/api";
 import { AppLink } from "../lib/navigation";
+import { useI18n } from "../i18n/I18nContext";
 
 export function VerifyEmailPage({ search }: { search: string }) {
+  const { t } = useI18n();
   const initialEmail = new URLSearchParams(search).get("email") ?? "";
   const [email, setEmail] = useState(initialEmail);
   const [message, setMessage] = useState("");
@@ -27,9 +29,9 @@ export function VerifyEmailPage({ search }: { search: string }) {
           body: JSON.stringify({ email }),
         },
       );
-      setMessage(result.message);
+      setMessage(t(result.message));
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
     }
@@ -46,21 +48,21 @@ export function VerifyEmailPage({ search }: { search: string }) {
         description={
           initialEmail ? (
             <>
-              We sent a verification link to <strong>{initialEmail}</strong>.
-              Open it to activate your account.
+              {t("We sent a verification link to")} <strong>{initialEmail}</strong>.
+              {" "}{t("Open it to activate your account.")}
             </>
           ) : (
-            "Open the verification link in your email to activate your account."
+            t("Open the verification link in your email to activate your account.")
           )
         }
       />
       <div className="instruction-card">
         <span>1</span>
-        <p>Open the message from Postal Service.</p>
+        <p>{t("Open the message from Postal Service.")}</p>
         <span>2</span>
-        <p>Select the email verification link.</p>
+        <p>{t("Select the email verification link.")}</p>
         <span>3</span>
-        <p>Return here and sign in.</p>
+        <p>{t("Return here and sign in.")}</p>
       </div>
       <form className="auth-form compact-form" onSubmit={resend}>
         {message && <Feedback tone="success">{message}</Feedback>}
@@ -75,11 +77,11 @@ export function VerifyEmailPage({ search }: { search: string }) {
           required
         />
         <Button variant="secondary" fullWidth loading={submitting}>
-          Resend verification email
+          {t("Resend verification email")}
         </Button>
       </form>
       <FormFooter>
-        <AppLink to="/login">Back to sign in</AppLink>
+        <AppLink to="/login">{t("Back to sign in")}</AppLink>
       </FormFooter>
     </div>
   );

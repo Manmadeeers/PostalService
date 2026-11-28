@@ -136,18 +136,19 @@ export function statusTone(
   return "info";
 }
 
-export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+export function formatDateTime(value: string, language: "en" | "ru" = "en"): string {
+  return new Intl.DateTimeFormat(language === "ru" ? "ru-RU" : "en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
 }
 
-export function formatWeight(grams: number): string {
+export function formatWeight(grams: number, language: "en" | "ru" = "en"): string {
+  const locale = language === "ru" ? "ru-RU" : "en-GB";
   if (grams >= 1000) {
-    return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(grams / 1000)} kg`;
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(grams / 1000)} ${language === "ru" ? "кг" : "kg"}`;
   }
-  return `${new Intl.NumberFormat().format(grams)} g`;
+  return `${new Intl.NumberFormat(locale).format(grams)} ${language === "ru" ? "г" : "g"}`;
 }
 
 export function paymentMethodLabel(method: PaymentMethod): string {

@@ -12,6 +12,7 @@ import type {
   PostalItemDetail,
   PostalItemType,
 } from "./types";
+import { useI18n } from "../i18n/I18nContext";
 
 interface FormState {
   itemTypeId: string;
@@ -48,6 +49,7 @@ export function CreatePostalItemForm({
   senderReady: boolean;
   onCreated(detail: PostalItemDetail): void;
 }) {
+  const { t } = useI18n();
   const [types, setTypes] = useState<PostalItemType[]>([]);
   const [offices, setOffices] = useState<ClientPostOffice[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -77,7 +79,7 @@ export function CreatePostalItemForm({
             "",
         }));
       } catch (caught) {
-        setError(getErrorMessage(caught));
+        setError(t(getErrorMessage(caught)));
       } finally {
         setLoading(false);
       }
@@ -95,11 +97,11 @@ export function CreatePostalItemForm({
     const weightGrams = Number(form.weightGrams);
     const declaredValue = Number(form.declaredValue);
     if (!Number.isInteger(weightGrams) || weightGrams <= 0) {
-      setError("Weight must be a positive whole number of grams.");
+      setError(t("Weight must be a positive whole number of grams."));
       return;
     }
     if (!Number.isFinite(declaredValue) || declaredValue < 0) {
-      setError("Declared value must be zero or greater.");
+      setError(t("Declared value must be zero or greater."));
       return;
     }
 
@@ -131,7 +133,7 @@ export function CreatePostalItemForm({
       }));
       onCreated(detail);
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
     }
@@ -144,31 +146,31 @@ export function CreatePostalItemForm({
     <section className="postal-panel" aria-labelledby="create-postal-item-title">
       <header className="postal-section-heading">
         <div>
-          <span className="form-eyebrow">New item</span>
-          <h2 id="create-postal-item-title">Create a postal item</h2>
-          <p>Enter recipient, route, item, and payment details.</p>
+          <span className="form-eyebrow">{t("New item")}</span>
+          <h2 id="create-postal-item-title">{t("Create a postal item")}</h2>
+          <p>{t("Enter recipient, route, item, and payment details.")}</p>
         </div>
       </header>
 
       {!senderReady && (
         <Feedback tone="info">
-          Add your full name in <AppLink to="/account">account settings</AppLink>{" "}
-          before creating a postal item.
+          {t("Add your full name in")} <AppLink to="/account">{t("account settings")}</AppLink>{" "}
+          {t("before creating a postal item.")}
         </Feedback>
       )}
       {error && <Feedback tone="error">{error}</Feedback>}
-      {loading && <div className="large-loader" aria-label="Loading item options" />}
+      {loading && <div className="large-loader" aria-label={t("Loading item options")} />}
 
       {!loading && unavailable && !error && (
         <Feedback tone="info">
-          Postal item types and post offices must be configured before an item can be created.
+          {t("Postal item types and post offices must be configured before an item can be created.")}
         </Feedback>
       )}
 
       {!loading && !unavailable && (
         <form className="postal-create-form" onSubmit={submit}>
           <fieldset>
-            <legend>Item</legend>
+            <legend>{t("Item")}</legend>
             <div className="postal-form-grid">
               <SelectField
                 label="Item type"
@@ -178,7 +180,7 @@ export function CreatePostalItemForm({
                 required
               >
                 {types.map((type) => (
-                  <option value={type.id} key={type.id}>{type.name}</option>
+                  <option value={type.id} key={type.id}>{t(type.name)}</option>
                 ))}
               </SelectField>
               <FormField
@@ -211,14 +213,14 @@ export function CreatePostalItemForm({
                 }
                 required
               >
-                <option value="cash">Cash</option>
-                <option value="card">Card</option>
+                <option value="cash">{t("Cash")}</option>
+                <option value="card">{t("Card")}</option>
               </SelectField>
             </div>
           </fieldset>
 
           <fieldset>
-            <legend>Route</legend>
+            <legend>{t("Route")}</legend>
             <div className="postal-form-grid postal-form-grid-two">
               <SelectField
                 label="Origin post office"
@@ -248,7 +250,7 @@ export function CreatePostalItemForm({
           </fieldset>
 
           <fieldset>
-            <legend>Recipient</legend>
+            <legend>{t("Recipient")}</legend>
             <div className="postal-form-grid postal-recipient-grid">
               <FormField
                 label="Full name"
@@ -295,7 +297,7 @@ export function CreatePostalItemForm({
 
           <div className="postal-create-actions">
             <Button type="submit" loading={submitting} disabled={!senderReady}>
-              Create postal item
+              {t("Create postal item")}
             </Button>
           </div>
         </form>
