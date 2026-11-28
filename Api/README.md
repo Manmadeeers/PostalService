@@ -46,6 +46,25 @@ repository root `.env`; `.env.example` documents every required value.
 | `GET` | `/operator/postal-items` | Operator bearer token | List the assigned office's item queue |
 | `GET` | `/operator/postal-items/:id` | Operator bearer token | Return an accessible item and audit history |
 | `PATCH` | `/operator/postal-items/:id/status` | Operator bearer token | Apply an office-authorized status transition |
+| `POST` | `/operator/postal-items/:id/carrier-handoff` | Operator bearer token | Record physical handoff to the assigned carrier |
+| `GET` | `/contractors/schedule-template` | No | Download the regular schedule XLSX template |
+| `POST` | `/contractors/applications` | No | Submit a multipart contractor application and schedule |
+| `GET` | `/contractors/profile` | Contractor bearer token | Return registration data, routes, tariffs, and a pending tariff request |
+| `GET` | `/contractors/postal-items` | Contractor bearer token | List assigned items, optionally filtered by carrier status or flight |
+| `GET` | `/contractors/flights` | Contractor bearer token | List current and next-month flights with capacity totals |
+| `PATCH`, `DELETE` | `/contractors/flights/:id` | Contractor bearer token | Change or cancel a flight that has not started |
+| `POST` | `/contractors/flights/:id/start` | Contractor bearer token | Start a due flight and move accepted items into transit |
+| `POST` | `/contractors/flights/:id/complete` | Contractor bearer token | Complete an arrived flight and deliver its accepted items |
+| `PUT` | `/contractors/schedule` | Contractor bearer token | Replace the regular XLSX schedule and reassign affected items |
+| `POST` | `/contractors/tariff-change-requests` | Contractor bearer token | Propose new moderated tariffs |
+| `GET` | `/notifications` | Bearer token | List the current user's persisted notifications |
+| `POST` | `/notifications/:id/read` | Bearer token | Mark one notification as read |
+| `GET` | `/admin/contractors/applications` | Admin bearer token | List contractor applications |
+| `GET` | `/admin/contractors/applications/:id` | Admin bearer token | Return an application and parsed schedule |
+| `GET` | `/admin/contractors/applications/:id/schedule` | Admin bearer token | Download an application's original XLSX file |
+| `POST` | `/admin/contractors/applications/:id/decision` | Admin bearer token | Approve or reject an application |
+| `GET` | `/admin/contractors/tariff-change-requests` | Admin bearer token | List moderated tariff requests |
+| `POST` | `/admin/contractors/tariff-change-requests/:id/decision` | Admin bearer token | Approve or reject a tariff request |
 | `GET` | `/admin/users` | Admin bearer token | Filter and list users |
 | `PATCH` | `/admin/users/:id/email` | Admin bearer token | Change a user's email |
 | `PATCH` | `/admin/users/:id/password` | Admin bearer token | Reset a user's password |
@@ -65,7 +84,8 @@ response that issued them or in the corresponding email.
 
 ## Roles
 
-Every user has the `client`, `operator`, `support`, or `admin` role. Registration always creates
+Every user has the `client`, `operator`, `support`, `admin`, or `contractor`
+role. Client registration always creates
 a client account, regardless of additional fields sent by the caller. Protected
 routes should authenticate the request first and then use `requireRole(...)` or
 `requireAdmin` from `src/middleware/authorize.ts`.
@@ -132,6 +152,38 @@ Administrators can search and manage users, assign operators to post offices,
 create and maintain post offices, and export administrative reports in CSV,
 XLSX, or PDF format. The API prevents administrators from deleting or demoting
 themselves and preserves the final administrator account.
+
+## Contractors and carrier flights
+
+Contractor registration uses `multipart/form-data`. The `schedule` part must be
+an `.xlsx` file no larger than 5 MiB; the other parts are
+`organizationName`, `registrationNumber`, `contactPerson`, `email`, `phone`,
+`password`, `pricePerKg`, `pricePer100Km`, and a JSON `routes` array. Schedule
+validation is all-or-nothing. Each row must match a declared route. The supplied
+password is hashed immediately and only becomes an active account after an
+administrator approves the application.
+
+Post offices now have an optional `city` field for migration compatibility.
+Carrier selection runs when both offices have cities. In that case, creating an
+item without a suitable future flight returns `NO_SUITABLE_CARRIER_FLIGHT`.
+Legacy offices without cities continue to create unassigned items.
+
+Regular schedule days that do not exist in a particular month are skipped.
+When several flights qualify, the API selects the earliest arrival, then the
+earliest departure. The reward formula is applied without rounding distance to
+whole 100 km blocks and the final amount is rounded to two decimals:
+
+```text
+reward = weightKg * pricePerKg + distanceKm / 100 * pricePer100Km
+```
+
+Only items physically handed to a carrier count against flight capacity.
+Client shipping cost and carrier reward are stored as snapshots on the item.
+Changing tariffs never changes an existing snapshot; moving an item preserves
+its client cost and recalculates the carrier reward. Schedule replacement and
+flight cancellation are transactional: if every affected item cannot be
+reassigned, the original schedule remains intact. Flights already in transit
+are never replaced.
 
 ## Commands
 

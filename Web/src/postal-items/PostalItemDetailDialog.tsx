@@ -75,7 +75,12 @@ export function PostalItemDetailDialog({
           </Button>
         </header>
 
-        {loading && <div className="large-loader" aria-label={t("Loading item details")} />}
+        {loading && (
+          <div
+            className="large-loader"
+            aria-label={t("Loading item details")}
+          />
+        )}
         {error && <Feedback tone="error">{error}</Feedback>}
 
         {item && detail && (
@@ -110,7 +115,9 @@ export function PostalItemDetailDialog({
 
             <div className="postal-detail-grid">
               <article className="postal-detail-card">
-                <span className="postal-detail-icon"><UserIcon /></span>
+                <span className="postal-detail-icon">
+                  <UserIcon />
+                </span>
                 <div>
                   <span className="form-eyebrow">{t("Sender")}</span>
                   <h3>{item.sender.fullName}</h3>
@@ -120,7 +127,9 @@ export function PostalItemDetailDialog({
                 </div>
               </article>
               <article className="postal-detail-card">
-                <span className="postal-detail-icon"><UserIcon /></span>
+                <span className="postal-detail-icon">
+                  <UserIcon />
+                </span>
                 <div>
                   <span className="form-eyebrow">{t("Recipient")}</span>
                   <h3>{item.recipient.fullName}</h3>
@@ -132,7 +141,9 @@ export function PostalItemDetailDialog({
             </div>
 
             <article className="postal-route-card">
-              <span className="postal-detail-icon"><BuildingIcon /></span>
+              <span className="postal-detail-icon">
+                <BuildingIcon />
+              </span>
               <div className="postal-route-points">
                 <div>
                   <span>{t("Origin")}</span>
@@ -152,6 +163,46 @@ export function PostalItemDetailDialog({
               </div>
             </article>
 
+            {item.carrierAssignment && (
+              <article className="carrier-assignment-card">
+                <span className="form-eyebrow">{t("Carrier assignment")}</span>
+                <div>
+                  <strong>
+                    {item.carrierAssignment.organizationName ?? t("Contractor")}
+                  </strong>
+                  <span>{item.carrierAssignment.flightNumber}</span>
+                </div>
+                <dl className="postal-card-details">
+                  <div>
+                    <dt>{t("Departure")}</dt>
+                    <dd>
+                      {formatDateTime(
+                        item.carrierAssignment.departureAt,
+                        language,
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("Estimated delivery")}</dt>
+                    <dd>
+                      {formatDateTime(
+                        item.carrierAssignment.estimatedDeliveryAt,
+                        language,
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("Shipping cost")}</dt>
+                    <dd>{item.carrierAssignment.shippingCost}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("Carrier status")}</dt>
+                    <dd>{t(item.carrierAssignment.status)}</dd>
+                  </div>
+                </dl>
+              </article>
+            )}
+
             <section className="postal-history-section">
               <div className="postal-section-title">
                 <PackageIcon />
@@ -165,8 +216,16 @@ export function PostalItemDetailDialog({
 
             {canCancel && (
               <div className="postal-cancel-row">
-                <p>{t("Cancellation is available while the item is still in the created state.")}</p>
-                <Button variant="danger" loading={cancelling} onClick={onCancel}>
+                <p>
+                  {t(
+                    "Cancellation is available while the item is still in the created state.",
+                  )}
+                </p>
+                <Button
+                  variant="danger"
+                  loading={cancelling}
+                  onClick={onCancel}
+                >
                   {t("Cancel postal item")}
                 </Button>
               </div>

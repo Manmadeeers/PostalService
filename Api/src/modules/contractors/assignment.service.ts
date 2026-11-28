@@ -1,0 +1,261 @@
+import type { EntityManager } from 'typeorm';
+import {
+  ContractorFlightSchema,
+  NotificationSchema,
+} from '../../database/schemas/contractor.schema.js';
+import { PostOfficeSchema } from '../../database/schemas/post-office.schema.js';
+import {
+  PostalItemSchema,
+  type PostalItem,
+} from '../../database/schemas/postal-item.schema.js';
+import { AppError } from '../../lib/app-error.js';
+
+interface FlightCandidateRow {
+  id: string;
+  contractorId: string;
+  departureAt: Date;
+  arrivalAt: Date;
+  distanceKm: number;
+  pricePerKg: string;
+  pricePer100Km: string;
+  userId: string;
+}
+
+export class ContractorAssignmentService {
+  async assignNewPostalItem(
+    manager: EntityManager,
+    item: PostalItem,
+    preserveClientCost = false,
+    preserveCarrierAcceptance = false,
+  ): Promise<PostalItem> {
+    await this.ensureUpcomingFlights(manager);
+    const origin = await manager
+      .getRepository(PostOfficeSchema)
+      .findOneBy({ id: item.originOfficeId });
+    const destination = await manager
+      .getRepository(PostOfficeSchema)
+      .findOneBy({ id: item.destinationOfficeId });
+    if (!origin?.city || !destination?.city) {
+      return item;
+    }
+
+    const candidate = await manager
+      .getRepository(ContractorFlightSchema)
+      .createQueryBuilder('flight')
+      .innerJoin(
+        'contractors',
+        'contractor',
+        'contractor.id = flight.contractor_id',
+      )
+      .innerJoin(
+        'contractor_routes',
+        'route',
+        `route.contractor_id = contractor.id
+        AND LOWER(route.origin_city) = LOWER(:originCity)
+        AND LOWER(route.destination_city) = LOWER(:destinationCity)`,
+      )
+      .select('flight.id', 'id')
+      .addSelect('flight.contractor_id', 'contractorId')
+      .addSelect('flight.departure_at', 'departureAt')
+      .addSelect('flight.arrival_at', 'arrivalAt')
+      .addSelect('flight.distance_km', 'distanceKm')
+      .addSelect('contractor.price_per_kg', 'pricePerKg')
+      .addSelect('contractor.price_per_100_km', 'pricePer100Km')
+      .addSelect('contractor.user_id', 'userId')
+      .where('flight.status = :status', { status: 'scheduled' })
+      .andWhere('flight.departure_at > :now', { now: new Date() })
+      .andWhere('LOWER(flight.origin_city) = LOWER(:originCity)', {
+        originCity: origin.city,
+      })
+      .andWhere('LOWER(flight.destination_city) = LOWER(:destinationCity)', {
+        destinationCity: destination.city,
+      })
+      .andWhere(
+        `flight.max_weight_grams - COALESCE((
+        SELECT SUM(assigned.weight_grams) FROM postal_items assigned
+        WHERE assigned.contractor_flight_id = flight.id
+          AND assigned.carrier_status IN ('accepted','in_transit')
+      ), 0) >= :weight`,
+        { weight: item.weightGrams },
+      )
+      .orderBy('flight.arrival_at', 'ASC')
+      .addOrderBy('flight.departure_at', 'ASC')
+      .setParameters({
+        originCity: origin.city,
+        destinationCity: destination.city,
+      })
+      .getRawOne<FlightCandidateRow>();
+
+    if (!candidate) {
+      throw new AppError(
+        422,
+        'No suitable carrier flight is available for this route',
+        'NO_SUITABLE_CARRIER_FLIGHT',
+      );
+    }
+    const reward = calculateReward(
+      item.weightGrams,
+      candidate.distanceKm,
+      candidate.pricePerKg,
+      candidate.pricePer100Km,
+    );
+    const update = {
+      contractorId: candidate.contractorId,
+      contractorFlightId: candidate.id,
+      carrierStatus:
+        preserveCarrierAcceptance &&
+        (item.carrierStatus === 'accepted' ||
+          item.carrierStatus === 'in_transit')
+          ? item.carrierStatus
+          : ('awaiting_handover' as const),
+      carrierReward: reward,
+      clientShippingCost:
+        preserveClientCost && item.clientShippingCost
+          ? item.clientShippingCost
+          : reward,
+      estimatedDeliveryAt: new Date(candidate.arrivalAt),
+      carrierAcceptedAt:
+        preserveCarrierAcceptance && item.carrierStatus === 'accepted'
+          ? item.carrierAcceptedAt
+          : null,
+      updatedAt: new Date(),
+    };
+    await manager
+      .getRepository(PostalItemSchema)
+      .update({ id: item.id }, update);
+    await manager.getRepository(NotificationSchema).save({
+      recipientUserId: candidate.userId,
+      type: item.contractorFlightId
+        ? 'postal_item_reassigned'
+        : 'postal_item_assigned',
+      title: item.contractorFlightId
+        ? 'Postal item reassigned'
+        : 'Postal item assigned',
+      message: `Postal item ${item.trackingNumber} was assigned to flight`,
+      payload: { postalItemId: item.id, flightId: candidate.id },
+      readAt: null,
+    });
+    if (item.contractorFlightId) {
+      await manager.getRepository(NotificationSchema).save({
+        recipientUserId: item.senderId,
+        type: 'delivery_dates_changed',
+        title: 'Delivery date changed',
+        message: `Postal item ${item.trackingNumber} was moved to another flight`,
+        payload: {
+          postalItemId: item.id,
+          flightId: candidate.id,
+          estimatedDeliveryAt: new Date(candidate.arrivalAt).toISOString(),
+        },
+        readAt: null,
+      });
+    }
+    return { ...item, ...update };
+  }
+
+  async ensureUpcomingFlights(
+    manager: EntityManager,
+    contractorId?: string,
+  ): Promise<void> {
+    const query = manager
+      .getRepository('RegularFlightTemplate')
+      .createQueryBuilder('template');
+    if (contractorId) {
+      query.where('template.contractorId = :contractorId', { contractorId });
+    }
+    const templates = (await query.getMany()) as Array<{
+      id: string;
+      contractorId: string;
+      transportType: string;
+      originCity: string;
+      destinationCity: string;
+      departureDay: number;
+      departureTime: string;
+      arrivalDay: number;
+      arrivalTime: string;
+      distanceKm: number;
+      maxWeightGrams: number;
+    }>;
+    const now = new Date();
+    for (const template of templates) {
+      for (let offset = 0; offset < 3; offset += 1) {
+        const dates = recurringDates(template, now, offset);
+        if (!dates || dates.departureAt <= now) continue;
+        await manager
+          .createQueryBuilder()
+          .insert()
+          .into(ContractorFlightSchema)
+          .values({
+            contractorId: template.contractorId,
+            templateId: template.id,
+            flightNumber: `CF-${template.id.slice(0, 8).toUpperCase()}-${dates.departureAt.toISOString().slice(0, 10).replaceAll('-', '')}`,
+            transportType: template.transportType,
+            originCity: template.originCity,
+            destinationCity: template.destinationCity,
+            departureAt: dates.departureAt,
+            arrivalAt: dates.arrivalAt,
+            distanceKm: template.distanceKm,
+            maxWeightGrams: template.maxWeightGrams,
+            status: 'scheduled',
+          })
+          .orIgnore()
+          .execute();
+      }
+    }
+  }
+}
+
+export function calculateReward(
+  weightGrams: number,
+  distanceKm: number,
+  pricePerKg: string | number,
+  pricePer100Km: string | number,
+): string {
+  const amount =
+    (weightGrams / 1000) * Number(pricePerKg) +
+    (distanceKm / 100) * Number(pricePer100Km);
+  return amount.toFixed(2);
+}
+
+function recurringDates(
+  template: {
+    departureDay: number;
+    departureTime: string;
+    arrivalDay: number;
+    arrivalTime: string;
+  },
+  now: Date,
+  offset: number,
+) {
+  const month = now.getUTCMonth() + offset;
+  const departureAt = recurringDate(
+    now.getUTCFullYear(),
+    month,
+    template.departureDay,
+    template.departureTime,
+  );
+  if (!departureAt) return null;
+  const arrivalMonth =
+    template.arrivalDay < template.departureDay ||
+    (template.arrivalDay === template.departureDay &&
+      template.arrivalTime <= template.departureTime)
+      ? month + 1
+      : month;
+  const arrivalAt = recurringDate(
+    now.getUTCFullYear(),
+    arrivalMonth,
+    template.arrivalDay,
+    template.arrivalTime,
+  );
+  return arrivalAt && arrivalAt > departureAt
+    ? { departureAt, arrivalAt }
+    : null;
+}
+
+function recurringDate(year: number, month: number, day: number, time: string) {
+  const [hours, minutes] = time.split(':').map(Number) as [number, number];
+  const date = new Date(Date.UTC(year, month, day, hours, minutes));
+  return date.getUTCMonth() === ((month % 12) + 12) % 12 &&
+    date.getUTCDate() === day
+    ? date
+    : null;
+}

@@ -1,6 +1,12 @@
 import { EntitySchema } from 'typeorm';
 
-export const USER_ROLES = ['client', 'operator', 'support', 'admin'] as const;
+export const USER_ROLES = [
+  'client',
+  'operator',
+  'support',
+  'admin',
+  'contractor',
+] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export interface User {

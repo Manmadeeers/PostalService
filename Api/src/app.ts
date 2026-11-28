@@ -19,6 +19,11 @@ import {
   createPostalItemsRouter,
 } from './modules/postal-items/postal-items.router.js';
 import { createTrackingRouter } from './modules/postal-items/tracking.router.js';
+import {
+  createAdminContractorsRouter,
+  createContractorsRouter,
+} from './modules/contractors/contractors.router.js';
+import { createNotificationsRouter } from './modules/notifications/notifications.router.js';
 
 export interface ApplicationDependencies {
   dataSource: DataSource;
@@ -71,8 +76,31 @@ export function createApp(dependencies: ApplicationDependencies): Express {
   );
   app.use('/tracking', createTrackingRouter(dependencies.dataSource));
   app.use(
+    '/contractors',
+    createContractorsRouter(
+      dependencies.dataSource,
+      dependencies.mailService,
+      dependencies.environment,
+    ),
+  );
+  app.use(
+    '/notifications',
+    createNotificationsRouter(
+      dependencies.dataSource,
+      dependencies.environment,
+    ),
+  );
+  app.use(
     '/operator',
     createOperatorRouter(
+      dependencies.dataSource,
+      dependencies.mailService,
+      dependencies.environment,
+    ),
+  );
+  app.use(
+    '/admin/contractors',
+    createAdminContractorsRouter(
       dependencies.dataSource,
       dependencies.mailService,
       dependencies.environment,

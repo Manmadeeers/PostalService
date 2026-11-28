@@ -71,7 +71,8 @@ export function CreatePostalItemForm({
         setForm((current) => ({
           ...current,
           itemTypeId: current.itemTypeId || typeResult.types[0]?.id || "",
-          originOfficeId: current.originOfficeId || officeResult.offices[0]?.id || "",
+          originOfficeId:
+            current.originOfficeId || officeResult.offices[0]?.id || "",
           destinationOfficeId:
             current.destinationOfficeId ||
             officeResult.offices[1]?.id ||
@@ -143,7 +144,10 @@ export function CreatePostalItemForm({
   const unavailable = types.length === 0 || offices.length === 0;
 
   return (
-    <section className="postal-panel" aria-labelledby="create-postal-item-title">
+    <section
+      className="postal-panel"
+      aria-labelledby="create-postal-item-title"
+    >
       <header className="postal-section-heading">
         <div>
           <span className="form-eyebrow">{t("New item")}</span>
@@ -154,16 +158,21 @@ export function CreatePostalItemForm({
 
       {!senderReady && (
         <Feedback tone="info">
-          {t("Add your full name in")} <AppLink to="/account">{t("account settings")}</AppLink>{" "}
+          {t("Add your full name in")}{" "}
+          <AppLink to="/account">{t("account settings")}</AppLink>{" "}
           {t("before creating a postal item.")}
         </Feedback>
       )}
       {error && <Feedback tone="error">{error}</Feedback>}
-      {loading && <div className="large-loader" aria-label={t("Loading item options")} />}
+      {loading && (
+        <div className="large-loader" aria-label={t("Loading item options")} />
+      )}
 
       {!loading && unavailable && !error && (
         <Feedback tone="info">
-          {t("Postal item types and post offices must be configured before an item can be created.")}
+          {t(
+            "Postal item types and post offices must be configured before an item can be created.",
+          )}
         </Feedback>
       )}
 
@@ -180,7 +189,9 @@ export function CreatePostalItemForm({
                 required
               >
                 {types.map((type) => (
-                  <option value={type.id} key={type.id}>{t(type.name)}</option>
+                  <option value={type.id} key={type.id}>
+                    {t(type.name)}
+                  </option>
                 ))}
               </SelectField>
               <FormField
@@ -191,7 +202,9 @@ export function CreatePostalItemForm({
                 step="1"
                 inputMode="numeric"
                 value={form.weightGrams}
-                onChange={(event) => setField("weightGrams", event.target.value)}
+                onChange={(event) =>
+                  setField("weightGrams", event.target.value)
+                }
                 required
               />
               <FormField
@@ -202,7 +215,9 @@ export function CreatePostalItemForm({
                 step="0.01"
                 inputMode="decimal"
                 value={form.declaredValue}
-                onChange={(event) => setField("declaredValue", event.target.value)}
+                onChange={(event) =>
+                  setField("declaredValue", event.target.value)
+                }
                 required
               />
               <SelectField
@@ -225,24 +240,30 @@ export function CreatePostalItemForm({
               <SelectField
                 label="Origin post office"
                 value={form.originOfficeId}
-                onChange={(event) => setField("originOfficeId", event.target.value)}
+                onChange={(event) =>
+                  setField("originOfficeId", event.target.value)
+                }
                 required
               >
                 {offices.map((office) => (
                   <option value={office.id} key={office.id}>
-                    {office.postIndex} — {office.address}
+                    {office.postIndex} — {office.city ? `${office.city}, ` : ""}
+                    {office.address}
                   </option>
                 ))}
               </SelectField>
               <SelectField
                 label="Destination post office"
                 value={form.destinationOfficeId}
-                onChange={(event) => setField("destinationOfficeId", event.target.value)}
+                onChange={(event) =>
+                  setField("destinationOfficeId", event.target.value)
+                }
                 required
               >
                 {offices.map((office) => (
                   <option value={office.id} key={office.id}>
-                    {office.postIndex} — {office.address}
+                    {office.postIndex} — {office.city ? `${office.city}, ` : ""}
+                    {office.address}
                   </option>
                 ))}
               </SelectField>
@@ -258,7 +279,9 @@ export function CreatePostalItemForm({
                 maxLength={200}
                 autoComplete="name"
                 value={form.recipientFullName}
-                onChange={(event) => setField("recipientFullName", event.target.value)}
+                onChange={(event) =>
+                  setField("recipientFullName", event.target.value)
+                }
                 required
               />
               <FormField
@@ -267,7 +290,9 @@ export function CreatePostalItemForm({
                 type="email"
                 autoComplete="email"
                 value={form.recipientEmail}
-                onChange={(event) => setField("recipientEmail", event.target.value)}
+                onChange={(event) =>
+                  setField("recipientEmail", event.target.value)
+                }
                 hint="Optional. A verified account with this email can view the item."
               />
               <FormField
@@ -278,7 +303,9 @@ export function CreatePostalItemForm({
                 maxLength={32}
                 autoComplete="tel"
                 value={form.recipientPhone}
-                onChange={(event) => setField("recipientPhone", event.target.value)}
+                onChange={(event) =>
+                  setField("recipientPhone", event.target.value)
+                }
                 hint="Optional"
               />
               <TextAreaField
@@ -289,7 +316,9 @@ export function CreatePostalItemForm({
                 rows={3}
                 autoComplete="street-address"
                 value={form.recipientAddress}
-                onChange={(event) => setField("recipientAddress", event.target.value)}
+                onChange={(event) =>
+                  setField("recipientAddress", event.target.value)
+                }
                 required
               />
             </div>

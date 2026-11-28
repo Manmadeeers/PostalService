@@ -21,6 +21,11 @@ import type {
   OperatorPostalItemListQuery,
   UpdatePostalItemStatusInput,
 } from './operator.schemas.js';
+import {
+  ContractorFlightSchema,
+  ContractorSchema,
+  NotificationSchema,
+} from '../../database/schemas/contractor.schema.js';
 
 const DESTINATION_VISIBLE_STATUSES: readonly PostalItemStatusCode[] = [
   'in_transit',
@@ -62,6 +67,17 @@ interface OperatorPostalItemRow {
   currentOfficeAddress: string;
   createdAt: Date;
   updatedAt: Date;
+  contractorId: string | null;
+  contractorFlightId: string | null;
+  carrierStatus: PostalItem['carrierStatus'];
+  carrierReward: string | null;
+  clientShippingCost: string | null;
+  estimatedDeliveryAt: Date | null;
+  carrierAcceptedAt: Date | null;
+  contractorOrganizationName: string | null;
+  flightNumber: string | null;
+  flightDepartureAt: Date | null;
+  flightArrivalAt: Date | null;
 }
 
 interface OperatorHistoryRow {
@@ -278,6 +294,13 @@ export class OperatorService {
           'INVALID_POSTAL_ITEM_STATUS_TRANSITION',
         );
       }
+      if (item.contractorId && input.status === 'in_transit') {
+        throw new AppError(
+          409,
+          'A carrier-assigned item enters transit when its flight starts',
+          'CARRIER_FLIGHT_MUST_START_ITEM',
+        );
+      }
       if (!this.canApplyAtOffice(item, officeId, input.status)) {
         throw new AppError(
           403,
@@ -339,6 +362,95 @@ export class OperatorService {
     return this.get(operator, itemId);
   }
 
+  async handoffToCarrier(operator: RequestUser, itemId: string) {
+    const officeId = this.requireOffice(operator);
+    await this.dataSource.transaction(async (manager) => {
+      const item = await manager
+        .getRepository(PostalItemSchema)
+        .createQueryBuilder('item')
+        .setLock('pessimistic_write')
+        .where('item.id = :itemId', { itemId })
+        .getOne();
+      if (!item || item.originOfficeId !== officeId) throw this.itemNotFound();
+      if (item.currentStatusCode !== 'accepted') {
+        throw new AppError(
+          409,
+          'Only an accepted postal item can be handed to a carrier',
+          'POSTAL_ITEM_NOT_READY_FOR_CARRIER',
+        );
+      }
+      if (
+        !item.contractorId ||
+        !item.contractorFlightId ||
+        item.carrierStatus !== 'awaiting_handover'
+      ) {
+        throw new AppError(
+          409,
+          'The postal item has no pending carrier assignment',
+          'CARRIER_ASSIGNMENT_NOT_PENDING',
+        );
+      }
+      const flight = await manager
+        .getRepository(ContractorFlightSchema)
+        .createQueryBuilder('flight')
+        .setLock('pessimistic_write')
+        .where('flight.id = :flightId', { flightId: item.contractorFlightId })
+        .getOne();
+      if (
+        !flight ||
+        flight.status !== 'scheduled' ||
+        flight.departureAt.getTime() <= Date.now()
+      ) {
+        throw new AppError(
+          409,
+          'The assigned flight is no longer available',
+          'ASSIGNED_FLIGHT_UNAVAILABLE',
+        );
+      }
+      const occupiedRow = await manager
+        .getRepository(PostalItemSchema)
+        .createQueryBuilder('assigned')
+        .select('COALESCE(SUM(assigned.weightGrams),0)', 'weight')
+        .where('assigned.contractorFlightId = :flightId', {
+          flightId: flight.id,
+        })
+        .andWhere('assigned.carrierStatus IN (:...statuses)', {
+          statuses: ['accepted', 'in_transit'],
+        })
+        .getRawOne<{ weight: string }>();
+      if (
+        Number(occupiedRow?.weight ?? 0) + item.weightGrams >
+        flight.maxWeightGrams
+      ) {
+        throw new AppError(
+          409,
+          'The assigned flight has insufficient free capacity',
+          'FLIGHT_CAPACITY_EXCEEDED',
+        );
+      }
+      await manager.getRepository(PostalItemSchema).update(
+        { id: item.id },
+        {
+          carrierStatus: 'accepted',
+          carrierAcceptedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      );
+      const contractor = await manager
+        .getRepository(ContractorSchema)
+        .findOneByOrFail({ id: item.contractorId });
+      await manager.getRepository(NotificationSchema).save({
+        recipientUserId: contractor.userId,
+        type: 'postal_item_accepted_by_carrier',
+        title: 'Postal item handed over',
+        message: `Postal item ${item.trackingNumber} was handed over for flight ${flight.flightNumber}`,
+        payload: { postalItemId: item.id, flightId: flight.id },
+        readAt: null,
+      });
+    });
+    return this.get(operator, itemId);
+  }
+
   private createItemQuery(): SelectQueryBuilder<PostalItem> {
     return this.dataSource
       .getRepository(PostalItemSchema)
@@ -348,6 +460,12 @@ export class OperatorService {
         'itemType',
         'itemType.id = item.item_type_id',
       )
+      .leftJoin(
+        'contractor_flights',
+        'carrierFlight',
+        'carrierFlight.id = item.contractor_flight_id',
+      )
+      .leftJoin('contractors', 'carrier', 'carrier.id = item.contractor_id')
       .innerJoin(
         'postal_item_statuses',
         'itemStatus',
@@ -399,7 +517,18 @@ export class OperatorService {
       .addSelect('currentOffice.post_index', 'currentPostIndex')
       .addSelect('currentOffice.address', 'currentOfficeAddress')
       .addSelect('item.createdAt', 'createdAt')
-      .addSelect('item.updatedAt', 'updatedAt');
+      .addSelect('item.updatedAt', 'updatedAt')
+      .addSelect('item.contractorId', 'contractorId')
+      .addSelect('item.contractorFlightId', 'contractorFlightId')
+      .addSelect('item.carrierStatus', 'carrierStatus')
+      .addSelect('item.carrierReward', 'carrierReward')
+      .addSelect('item.clientShippingCost', 'clientShippingCost')
+      .addSelect('item.estimatedDeliveryAt', 'estimatedDeliveryAt')
+      .addSelect('item.carrierAcceptedAt', 'carrierAcceptedAt')
+      .addSelect('carrier.organization_name', 'contractorOrganizationName')
+      .addSelect('carrierFlight.flight_number', 'flightNumber')
+      .addSelect('carrierFlight.departure_at', 'flightDepartureAt')
+      .addSelect('carrierFlight.arrival_at', 'flightArrivalAt');
   }
 
   private applyOfficeVisibility<T extends SelectQueryBuilder<PostalItem>>(
@@ -532,6 +661,13 @@ export class OperatorService {
       destinationOfficeId: row.destinationOfficeId,
       currentOfficeId: row.currentOfficeId,
       currentStatusCode: row.currentStatusCode,
+      contractorId: row.contractorId,
+      contractorFlightId: row.contractorFlightId,
+      carrierStatus: row.carrierStatus,
+      carrierReward: row.carrierReward,
+      clientShippingCost: row.clientShippingCost,
+      estimatedDeliveryAt: row.estimatedDeliveryAt,
+      carrierAcceptedAt: row.carrierAcceptedAt,
       createdAt: new Date(row.createdAt),
       updatedAt: new Date(row.updatedAt),
     };
@@ -586,6 +722,29 @@ export class OperatorService {
         postIndex: row.currentPostIndex,
         address: row.currentOfficeAddress,
       },
+      carrierAssignment: row.contractorId
+        ? {
+            contractorId: row.contractorId,
+            organizationName: row.contractorOrganizationName,
+            flightId: row.contractorFlightId,
+            flightNumber: row.flightNumber,
+            status: row.carrierStatus,
+            reward: row.carrierReward,
+            shippingCost: row.clientShippingCost,
+            departureAt: row.flightDepartureAt
+              ? toIsoString(row.flightDepartureAt)
+              : null,
+            arrivalAt: row.flightArrivalAt
+              ? toIsoString(row.flightArrivalAt)
+              : null,
+            estimatedDeliveryAt: row.estimatedDeliveryAt
+              ? toIsoString(row.estimatedDeliveryAt)
+              : null,
+            acceptedAt: row.carrierAcceptedAt
+              ? toIsoString(row.carrierAcceptedAt)
+              : null,
+          }
+        : null,
       createdAt: toIsoString(row.createdAt),
       updatedAt: toIsoString(row.updatedAt),
     };

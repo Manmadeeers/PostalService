@@ -141,7 +141,12 @@ export function RegisterPage() {
         </Button>
       </form>
       <FormFooter>
-        {t("Already have an account?")} <AppLink to="/login">{t("Sign in")}</AppLink>
+        {t("Already have an account?")}{" "}
+        <AppLink to="/login">{t("Sign in")}</AppLink>
+        <span className="form-footer-divider"> · </span>
+        <AppLink to="/contractor-register">
+          {t("Register an organization")}
+        </AppLink>
       </FormFooter>
     </div>
   );

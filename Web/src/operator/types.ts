@@ -4,6 +4,7 @@ import type {
   PostalItemParty,
   PostalItemStatus,
   PostalItemStatusCode,
+  CarrierAssignment,
 } from "../postal-items/types";
 
 export type OperatorDirection = "all" | "current" | "incoming" | "outgoing";
@@ -52,6 +53,7 @@ export interface OperatorPostalItem {
   originOffice: PostalItemOffice;
   destinationOffice: PostalItemOffice;
   currentOffice: PostalItemOffice;
+  carrierAssignment: CarrierAssignment | null;
   createdAt: string;
   updatedAt: string;
 }

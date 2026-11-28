@@ -5,6 +5,15 @@ export const POSTAL_ITEM_PAYMENT_METHODS = ['cash', 'card'] as const;
 export type PostalItemPaymentMethod =
   (typeof POSTAL_ITEM_PAYMENT_METHODS)[number];
 
+export const CARRIER_STATUSES = [
+  'awaiting_handover',
+  'accepted',
+  'in_transit',
+  'delivered',
+  'cancelled',
+] as const;
+export type CarrierStatus = (typeof CARRIER_STATUSES)[number];
+
 export interface PostalItem {
   id: string;
   trackingNumber: string;
@@ -26,6 +35,13 @@ export interface PostalItem {
   destinationOfficeId: string;
   currentOfficeId: string;
   currentStatusCode: PostalItemStatusCode;
+  contractorId: string | null;
+  contractorFlightId: string | null;
+  carrierStatus: CarrierStatus | null;
+  carrierReward: string | null;
+  clientShippingCost: string | null;
+  estimatedDeliveryAt: Date | null;
+  carrierAcceptedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -135,6 +151,46 @@ export const PostalItemSchema = new EntitySchema<PostalItem>({
       type: 'varchar',
       length: 32,
       default: 'created',
+    },
+    contractorId: {
+      name: 'contractor_id',
+      type: 'uuid',
+      nullable: true,
+    },
+    contractorFlightId: {
+      name: 'contractor_flight_id',
+      type: 'uuid',
+      nullable: true,
+    },
+    carrierStatus: {
+      name: 'carrier_status',
+      type: 'varchar',
+      length: 24,
+      nullable: true,
+    },
+    carrierReward: {
+      name: 'carrier_reward',
+      type: 'numeric',
+      precision: 12,
+      scale: 2,
+      nullable: true,
+    },
+    clientShippingCost: {
+      name: 'client_shipping_cost',
+      type: 'numeric',
+      precision: 12,
+      scale: 2,
+      nullable: true,
+    },
+    estimatedDeliveryAt: {
+      name: 'estimated_delivery_at',
+      type: 'timestamptz',
+      nullable: true,
+    },
+    carrierAcceptedAt: {
+      name: 'carrier_accepted_at',
+      type: 'timestamptz',
+      nullable: true,
     },
     createdAt: {
       name: 'created_at',

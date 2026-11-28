@@ -36,6 +36,9 @@ export class AdminOfficesService {
         phone: `%${filters.phone}%`,
       });
     }
+    if (filters.city) {
+      query.andWhere('office.city ILIKE :city', { city: `%${filters.city}%` });
+    }
     return query.getMany();
   }
 
@@ -45,6 +48,7 @@ export class AdminOfficesService {
         postIndex: input.postIndex,
         address: input.address,
         phone: input.phone ?? null,
+        city: input.city ?? null,
       });
     } catch (error: unknown) {
       this.rethrowUniqueIndex(error);
@@ -52,7 +56,10 @@ export class AdminOfficesService {
     }
   }
 
-  async update(officeId: string, input: UpdateOfficeInput): Promise<PostOffice> {
+  async update(
+    officeId: string,
+    input: UpdateOfficeInput,
+  ): Promise<PostOffice> {
     const repository = this.dataSource.getRepository(PostOfficeSchema);
     try {
       const result = await repository.update({ id: officeId }, input);

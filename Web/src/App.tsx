@@ -13,6 +13,8 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { TrackingPage } from "./pages/TrackingPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { ContractorRegistrationPage } from "./pages/ContractorRegistrationPage";
+import { ContractorDashboardPage } from "./pages/ContractorDashboardPage";
 import { useI18n } from "./i18n/I18nContext";
 
 function ProtectedAccount() {
@@ -57,6 +59,17 @@ function ProtectedOperator() {
   return <OperatorDashboardPage />;
 }
 
+function ProtectedContractor() {
+  const { user, isReady } = useAuth();
+  useEffect(() => {
+    if (isReady && !user) navigate("/login", { replace: true });
+    else if (isReady && user?.role !== "contractor")
+      navigate("/account", { replace: true });
+  }, [isReady, user]);
+  if (!isReady || !user || user.role !== "contractor") return <LoadingScreen />;
+  return <ContractorDashboardPage />;
+}
+
 function LoadingScreen() {
   const { t } = useI18n();
   return (
@@ -90,6 +103,7 @@ export function App() {
   if (location.pathname === "/admin") return <ProtectedAdmin />;
   if (location.pathname === "/postal-items") return <ProtectedPostalItems />;
   if (location.pathname === "/operator") return <ProtectedOperator />;
+  if (location.pathname === "/contractor") return <ProtectedContractor />;
 
   let page;
   switch (location.pathname) {
@@ -99,6 +113,9 @@ export function App() {
       break;
     case "/register":
       page = <RegisterPage />;
+      break;
+    case "/contractor-register":
+      page = <ContractorRegistrationPage />;
       break;
     case "/verify-email":
       page = <VerifyEmailPage search={location.search} />;
@@ -129,5 +146,16 @@ export function App() {
         }
       : undefined;
 
-  return <AuthShell story={trackingStory}>{page}</AuthShell>;
+  const contractorStory =
+    location.pathname === "/contractor-register"
+      ? {
+          label: "Carrier partnership",
+          eyebrow: "Postal Service",
+          title: "Move mail between cities",
+          description:
+            "Register your transport organization, publish a recurring schedule, and receive parcel assignments.",
+        }
+      : undefined;
+
+  return <AuthShell story={trackingStory ?? contractorStory}>{page}</AuthShell>;
 }

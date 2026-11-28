@@ -4,6 +4,7 @@ export interface PostOffice {
   id: string;
   postIndex: string;
   address: string;
+  city: string | null;
   phone: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -27,6 +28,11 @@ export const PostOfficeSchema = new EntitySchema<PostOffice>({
     address: {
       type: 'varchar',
       length: 500,
+    },
+    city: {
+      type: 'varchar',
+      length: 120,
+      nullable: true,
     },
     phone: {
       type: 'varchar',
