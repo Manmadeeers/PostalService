@@ -18,6 +18,7 @@ import {
   type PostalItemScope,
   type PostalItemStatusCode,
 } from "./types";
+import { useI18n } from "../i18n/I18nContext";
 
 interface Filters {
   scope: PostalItemScope;
@@ -35,6 +36,7 @@ export function PostalItemList({
   request<T>(path: string, init?: RequestInit): Promise<T>;
   reloadKey: number;
 }) {
+  const { language, t } = useI18n();
   const [draft, setDraft] = useState<Filters>(INITIAL_FILTERS);
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
@@ -65,7 +67,7 @@ export function PostalItemList({
       setItems(result.items);
       setPagination(result.pagination);
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setLoading(false);
     }
@@ -95,7 +97,7 @@ export function PostalItemList({
     try {
       setDetail(await request<PostalItemDetail>(`/postal-items/${item.id}`));
     } catch (caught) {
-      setDetailError(getErrorMessage(caught));
+      setDetailError(t(getErrorMessage(caught)));
     } finally {
       setDetailLoading(false);
     }
@@ -111,7 +113,7 @@ export function PostalItemList({
   const cancelItem = async () => {
     if (!detail?.item) return;
     const trackingNumber = detail.item.trackingNumber;
-    if (!window.confirm(`Cancel postal item ${trackingNumber}?`)) return;
+    if (!window.confirm(t("Cancel postal item {trackingNumber}?", { trackingNumber }))) return;
     setCancelling(true);
     setDetailError("");
     try {
@@ -126,7 +128,7 @@ export function PostalItemList({
         ),
       );
     } catch (caught) {
-      setDetailError(getErrorMessage(caught));
+      setDetailError(t(getErrorMessage(caught)));
     } finally {
       setCancelling(false);
     }
@@ -136,12 +138,12 @@ export function PostalItemList({
     <section className="postal-panel" aria-labelledby="postal-items-list-title">
       <header className="postal-section-heading">
         <div>
-          <span className="form-eyebrow">Client items</span>
-          <h2 id="postal-items-list-title">My postal items</h2>
-          <p>View items you sent or received and open their tracking history.</p>
+          <span className="form-eyebrow">{t("Client items")}</span>
+          <h2 id="postal-items-list-title">{t("My postal items")}</h2>
+          <p>{t("View items you sent or received and open their tracking history.")}</p>
         </div>
         <Button variant="secondary" loading={loading} onClick={() => void load()}>
-          Refresh
+          {t("Refresh")}
         </Button>
       </header>
 
@@ -156,9 +158,9 @@ export function PostalItemList({
             }))
           }
         >
-          <option value="all">All items</option>
-          <option value="sent">Sent</option>
-          <option value="received">Received</option>
+          <option value="all">{t("All items")}</option>
+          <option value="sent">{t("Sent")}</option>
+          <option value="received">{t("Received")}</option>
         </SelectField>
         <SelectField
           label="Status"
@@ -170,9 +172,9 @@ export function PostalItemList({
             }))
           }
         >
-          <option value="">All statuses</option>
+          <option value="">{t("All statuses")}</option>
           {POSTAL_ITEM_STATUSES.map((status) => (
-            <option value={status} key={status}>{statusLabel(status)}</option>
+            <option value={status} key={status}>{t(statusLabel(status))}</option>
           ))}
         </SelectField>
         <FormField
@@ -185,8 +187,8 @@ export function PostalItemList({
           }
         />
         <div className="postal-filter-actions">
-          <Button type="submit">Apply</Button>
-          <Button type="button" variant="quiet" onClick={clearFilters}>Clear</Button>
+          <Button type="submit">{t("Apply")}</Button>
+          <Button type="button" variant="quiet" onClick={clearFilters}>{t("Clear")}</Button>
         </div>
       </form>
 
@@ -195,8 +197,8 @@ export function PostalItemList({
       {!loading && !error && items.length === 0 && (
         <div className="postal-empty">
           <PackageIcon />
-          <strong>No postal items found</strong>
-          <p>Change the filters or create a new postal item.</p>
+          <strong>{t("No postal items found")}</strong>
+          <p>{t("Change the filters or create a new postal item.")}</p>
         </div>
       )}
 
@@ -207,33 +209,33 @@ export function PostalItemList({
             <article className="postal-item-card" key={item.id}>
               <header>
                 <span className="postal-scope-chip">
-                  {item.scope === "sent" ? "Sent" : "Received"}
+                  {t(item.scope === "sent" ? "Sent" : "Received")}
                 </span>
                 <PostalItemStatusBadge status={item.status} />
               </header>
               <div className="postal-item-number">
                 <PackageIcon />
                 <div>
-                  <span>{item.type.name}</span>
+                  <span>{t(item.type.name)}</span>
                   <h3>{item.trackingNumber}</h3>
                 </div>
               </div>
               <dl className="postal-card-details">
                 <div>
-                  <dt>{item.scope === "sent" ? "Recipient" : "Sender"}</dt>
+                  <dt>{t(item.scope === "sent" ? "Recipient" : "Sender")}</dt>
                   <dd>{otherParty.fullName}</dd>
                 </div>
                 <div>
-                  <dt>Current office</dt>
+                  <dt>{t("Current office")}</dt>
                   <dd>{item.currentOffice.postIndex}</dd>
                 </div>
                 <div>
-                  <dt>Weight</dt>
-                  <dd>{formatWeight(item.weightGrams)}</dd>
+                  <dt>{t("Weight")}</dt>
+                  <dd>{formatWeight(item.weightGrams, language)}</dd>
                 </div>
                 <div>
-                  <dt>Created</dt>
-                  <dd>{formatDateTime(item.createdAt)}</dd>
+                  <dt>{t("Created")}</dt>
+                  <dd>{formatDateTime(item.createdAt, language)}</dd>
                 </div>
               </dl>
               <div className="postal-card-route">
@@ -242,7 +244,7 @@ export function PostalItemList({
                 <span>{item.destinationOffice.postIndex}</span>
               </div>
               <Button variant="secondary" fullWidth onClick={() => void openDetail(item)}>
-                View details
+                {t("View details")}
               </Button>
             </article>
           );
@@ -250,21 +252,21 @@ export function PostalItemList({
       </div>
 
       {pagination.pages > 1 && (
-        <nav className="postal-pagination" aria-label="Postal items pages">
+        <nav className="postal-pagination" aria-label={t("Postal items pages")}>
           <Button
             variant="secondary"
             disabled={page <= 1 || loading}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
           >
-            Previous
+            {t("Previous")}
           </Button>
-          <span>Page {pagination.page} of {pagination.pages}</span>
+          <span>{t("Page {page} of {pages}", { page: pagination.page, pages: pagination.pages })}</span>
           <Button
             variant="secondary"
             disabled={page >= pagination.pages || loading}
             onClick={() => setPage((current) => current + 1)}
           >
-            Next
+            {t("Next")}
           </Button>
         </nav>
       )}

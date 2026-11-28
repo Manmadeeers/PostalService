@@ -13,6 +13,7 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { TrackingPage } from "./pages/TrackingPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { useI18n } from "./i18n/I18nContext";
 
 function ProtectedAccount() {
   const { user, isReady } = useAuth();
@@ -57,15 +58,17 @@ function ProtectedOperator() {
 }
 
 function LoadingScreen() {
+  const { t } = useI18n();
   return (
     <main className="loading-screen">
       <div className="large-loader" />
-      <p>Loading…</p>
+      <p>{t("Loading…")}</p>
     </main>
   );
 }
 
 function NotFoundPage() {
+  const { t } = useI18n();
   return (
     <div className="form-card centered-card">
       <FormHeader
@@ -74,7 +77,7 @@ function NotFoundPage() {
         description="The page may have moved, or the address may be incomplete."
       />
       <AppLink to="/login" className="button button-primary button-full">
-        Return to sign in
+        {t("Return to sign in")}
       </AppLink>
     </div>
   );

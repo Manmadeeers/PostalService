@@ -12,6 +12,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "../components/Icons";
+import { useI18n } from "../i18n/I18nContext";
 
 type AdminModule = "users" | "operators" | "offices" | "reports";
 
@@ -43,6 +44,7 @@ const modules = [
 ];
 
 export function AdminPage() {
+  const { t } = useI18n();
   const { user, authRequest, download } = useAuth();
   const [active, setActive] = useState<AdminModule>("users");
 
@@ -60,11 +62,11 @@ export function AdminPage() {
               <UserIcon />
             </span>
             <div>
-              <small>Administrator</small>
+              <small>{t("Administrator")}</small>
               <strong>{user?.fullName ?? user?.email}</strong>
             </div>
           </div>
-          <nav aria-label="Administrator modules">
+          <nav aria-label={t("Administrator modules")}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (
@@ -78,25 +80,25 @@ export function AdminPage() {
                     <Icon />
                   </span>
                   <span>
-                    <strong>{module.label}</strong>
-                    <small>{module.description}</small>
+                    <strong>{t(module.label)}</strong>
+                    <small>{t(module.description)}</small>
                   </span>
                 </button>
               );
             })}
           </nav>
           <div className="admin-sidebar-note">
-            <strong>Administrator access</strong>
-            <p>These controls are available to administrators only.</p>
+            <strong>{t("Administrator access")}</strong>
+            <p>{t("These controls are available to administrators only.")}</p>
           </div>
         </aside>
 
         <div className="admin-main">
           <section className="admin-hero">
             <div>
-              <span className="eyebrow">Administration</span>
-              <h1>Admin workspace</h1>
-              <p>Manage users, operators, post offices, and reports.</p>
+              <span className="eyebrow">{t("Administration")}</span>
+              <h1>{t("Admin workspace")}</h1>
+              <p>{t("Manage users, operators, post offices, and reports.")}</p>
             </div>
           </section>
           {active === "users" && user && (

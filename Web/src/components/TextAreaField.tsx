@@ -1,5 +1,6 @@
 import { useId, type TextareaHTMLAttributes } from "react";
 import { LocationIcon } from "./Icons";
+import { useI18n } from "../i18n/I18nContext";
 
 interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: string;
@@ -17,6 +18,7 @@ export function TextAreaField({
   className = "",
   ...textareaProps
 }: TextAreaFieldProps) {
+  const { t } = useI18n();
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""]
@@ -26,7 +28,7 @@ export function TextAreaField({
   return (
     <div className={`field ${error ? "field-invalid" : ""} ${className}`}>
       <label className="field-label" htmlFor={id}>
-        {label}
+        {t(label)}
       </label>
       <div className="input-wrap">
         {icon && (
@@ -36,6 +38,7 @@ export function TextAreaField({
         )}
         <textarea
           {...textareaProps}
+          placeholder={textareaProps.placeholder ? t(textareaProps.placeholder) : undefined}
           id={id}
           className={`field-input field-textarea ${icon ? "field-input-icon" : ""}`}
           aria-invalid={Boolean(error)}
@@ -44,12 +47,12 @@ export function TextAreaField({
       </div>
       {hint && !error && (
         <p className="field-hint" id={`${id}-hint`}>
-          {hint}
+          {t(hint)}
         </p>
       )}
       {error && (
         <p className="field-error" id={`${id}-error`} role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

@@ -6,17 +6,19 @@ import { PortalHeader } from "../components/PortalHeader";
 import { CreatePostalItemForm } from "../postal-items/CreatePostalItemForm";
 import { PostalItemList } from "../postal-items/PostalItemList";
 import type { PostalItemDetail } from "../postal-items/types";
+import { useI18n } from "../i18n/I18nContext";
 
 type View = "items" | "create";
 
 export function PostalItemsPage() {
+  const { t } = useI18n();
   const { user, authRequest } = useAuth();
   const [view, setView] = useState<View>("items");
   const [reloadKey, setReloadKey] = useState(0);
   const [message, setMessage] = useState("");
 
   const created = (detail: PostalItemDetail) => {
-    setMessage(`Postal item ${detail.item.trackingNumber} was created.`);
+    setMessage(t("Postal item {trackingNumber} was created.", { trackingNumber: detail.item.trackingNumber }));
     setReloadKey((value) => value + 1);
     setView("items");
   };
@@ -27,23 +29,23 @@ export function PostalItemsPage() {
       <div className="postal-content">
         <section className="postal-hero">
           <div>
-            <span className="eyebrow">Postal items</span>
-            <h1>Client workspace</h1>
-            <p>Create postal items and review items linked to your account.</p>
+            <span className="eyebrow">{t("Postal items")}</span>
+            <h1>{t("Client workspace")}</h1>
+            <p>{t("Create postal items and review items linked to your account.")}</p>
           </div>
           <span className="postal-hero-icon" aria-hidden="true">
             <PackageIcon />
           </span>
         </section>
 
-        <nav className="postal-view-tabs" aria-label="Postal item views">
+        <nav className="postal-view-tabs" aria-label={t("Postal item views")}>
           <button
             type="button"
             className={view === "items" ? "active" : ""}
             aria-pressed={view === "items"}
             onClick={() => setView("items")}
           >
-            My items
+            {t("My items")}
           </button>
           <button
             type="button"
@@ -54,7 +56,7 @@ export function PostalItemsPage() {
               setView("create");
             }}
           >
-            Create item
+            {t("Create item")}
           </button>
         </nav>
 

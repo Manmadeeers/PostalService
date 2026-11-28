@@ -7,6 +7,7 @@ import {
   PhoneIcon,
   UserIcon,
 } from "./Icons";
+import { useI18n } from "../i18n/I18nContext";
 
 interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -40,6 +41,7 @@ export function FormField({
   className = "",
   ...inputProps
 }: FormFieldProps) {
+  const { t } = useI18n();
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const [showPassword, setShowPassword] = useState(false);
@@ -51,7 +53,7 @@ export function FormField({
   return (
     <div className={`field ${error ? "field-invalid" : ""} ${className}`}>
       <label className="field-label" htmlFor={id}>
-        {label}
+        {t(label)}
       </label>
       <div className="input-wrap">
         {icon && (
@@ -61,6 +63,7 @@ export function FormField({
         )}
         <input
           {...inputProps}
+          placeholder={inputProps.placeholder ? t(inputProps.placeholder) : undefined}
           id={id}
           type={isPassword && showPassword ? "text" : type}
           className={`field-input ${icon ? "field-input-icon" : ""}`}
@@ -72,7 +75,7 @@ export function FormField({
             type="button"
             className="password-toggle"
             onClick={() => setShowPassword((value) => !value)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={t(showPassword ? "Hide password" : "Show password")}
           >
             <EyeIcon crossed={showPassword} />
           </button>
@@ -80,12 +83,12 @@ export function FormField({
       </div>
       {hint && !error && (
         <p className="field-hint" id={`${id}-hint`}>
-          {hint}
+          {t(hint)}
         </p>
       )}
       {error && (
         <p className="field-error" id={`${id}-error`} role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

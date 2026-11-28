@@ -5,6 +5,7 @@ import { FormField } from "../components/FormField";
 import { TextAreaField } from "../components/TextAreaField";
 import { getErrorMessage } from "../lib/api";
 import type { PostOffice } from "./types";
+import { useI18n } from "../i18n/I18nContext";
 
 interface OfficeValues {
   postIndex: string;
@@ -19,6 +20,7 @@ export function AdminOfficesPanel({
 }: {
   request<T>(path: string, init?: RequestInit): Promise<T>;
 }) {
+  const { language, t } = useI18n();
   const [offices, setOffices] = useState<PostOffice[]>([]);
   const [edits, setEdits] = useState<Record<string, OfficeValues>>({});
   const [draft, setDraft] = useState<OfficeValues>(EMPTY_OFFICE);
@@ -44,7 +46,7 @@ export function AdminOfficesPanel({
         setOffices(result.offices);
         setEdits({});
       } catch (caught) {
-        setError(getErrorMessage(caught));
+        setError(t(getErrorMessage(caught)));
       } finally {
         setLoading(false);
       }
@@ -86,10 +88,10 @@ export function AdminOfficesPanel({
         }),
       });
       setDraft(EMPTY_OFFICE);
-      setMessage("Post office created.");
+      setMessage(t("Post office created."));
       await load();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
@@ -109,26 +111,26 @@ export function AdminOfficesPanel({
           phone: values.phone.trim() || null,
         }),
       });
-      setMessage(`Post office ${values.postIndex} updated.`);
+      setMessage(t("Post office {postIndex} updated.", { postIndex: values.postIndex }));
       await load();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
   };
 
   const deleteOffice = async (office: PostOffice) => {
-    if (!window.confirm(`Delete post office ${office.postIndex}?`)) return;
+    if (!window.confirm(t("Delete post office {postIndex}?", { postIndex: office.postIndex }))) return;
     setBusy(`${office.id}:delete`);
     setError("");
     setMessage("");
     try {
       await request(`/admin/offices/${office.id}`, { method: "DELETE" });
-      setMessage(`Post office ${office.postIndex} deleted.`);
+      setMessage(t("Post office {postIndex} deleted.", { postIndex: office.postIndex }));
       await load();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setBusy("");
     }
@@ -145,11 +147,11 @@ export function AdminOfficesPanel({
     <section className="admin-panel" aria-labelledby="admin-offices-title">
       <div className="admin-section-heading">
         <div>
-          <span className="form-eyebrow">Post office management</span>
-          <h2 id="admin-offices-title">Post offices</h2>
-          <p>Create locations and keep postal indexes, addresses, and contact numbers current.</p>
+          <span className="form-eyebrow">{t("Post office management")}</span>
+          <h2 id="admin-offices-title">{t("Post offices")}</h2>
+          <p>{t("Create locations and keep postal indexes, addresses, and contact numbers current.")}</p>
         </div>
-        <Button variant="secondary" onClick={() => void load()} loading={loading}>Refresh</Button>
+        <Button variant="secondary" onClick={() => void load()} loading={loading}>{t("Refresh")}</Button>
       </div>
 
       <form className="admin-filters" onSubmit={(event) => { event.preventDefault(); void load(); }}>
@@ -157,8 +159,8 @@ export function AdminOfficesPanel({
         <FormField label="Address contains" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Street or city" />
         <FormField label="Phone contains" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phone number" />
         <div className="admin-filter-actions">
-          <Button type="submit">Apply filters</Button>
-          <Button type="button" variant="quiet" onClick={clearFilters}>Clear</Button>
+          <Button type="submit">{t("Apply filters")}</Button>
+          <Button type="button" variant="quiet" onClick={clearFilters}>{t("Clear")}</Button>
         </div>
       </form>
 
@@ -167,18 +169,18 @@ export function AdminOfficesPanel({
 
       <form className="admin-create-card" onSubmit={createOffice}>
         <div className="admin-create-heading">
-          <span className="form-eyebrow">New location</span>
-          <h3>Add a post office</h3>
+          <span className="form-eyebrow">{t("New location")}</span>
+          <h3>{t("Add a post office")}</h3>
         </div>
         <div className="admin-create-fields">
           <FormField label="Postal index" value={draft.postIndex} maxLength={32} onChange={(event) => setDraft((current) => ({ ...current, postIndex: event.target.value }))} required />
           <FormField label="Phone number" type="tel" value={draft.phone} maxLength={32} onChange={(event) => setDraft((current) => ({ ...current, phone: event.target.value }))} placeholder="Optional" />
           <TextAreaField className="admin-create-address" label="Address" value={draft.address} maxLength={500} rows={2} onChange={(event) => setDraft((current) => ({ ...current, address: event.target.value }))} required />
         </div>
-        <Button type="submit" loading={busy === "create"}>Create post office</Button>
+        <Button type="submit" loading={busy === "create"}>{t("Create post office")}</Button>
       </form>
 
-      {!loading && offices.length === 0 && <div className="admin-empty">No post offices match these filters.</div>}
+      {!loading && offices.length === 0 && <div className="admin-empty">{t("No post offices match these filters.")}</div>}
       <div className="admin-card-grid office-card-grid">
         {offices.map((office) => {
           const values = valuesFor(office);
@@ -187,17 +189,17 @@ export function AdminOfficesPanel({
             <article className="admin-card" key={office.id}>
               <header className="admin-card-header">
                 <div>
-                  <span className="admin-role">Post office</span>
+                  <span className="admin-role">{t("Post office")}</span>
                   <h3>{office.postIndex}</h3>
-                  <p>Created {new Date(office.createdAt).toLocaleDateString()}</p>
+                  <p>{t("Created {date}", { date: new Date(office.createdAt).toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB") })}</p>
                 </div>
               </header>
               <FormField label="Postal index" value={values.postIndex} maxLength={32} onChange={(event) => setOfficeField(office, "postIndex", event.target.value)} />
               <TextAreaField label="Address" value={values.address} maxLength={500} rows={3} onChange={(event) => setOfficeField(office, "address", event.target.value)} />
               <FormField label="Phone number" type="tel" value={values.phone} maxLength={32} onChange={(event) => setOfficeField(office, "phone", event.target.value)} />
               <div className="admin-card-actions">
-                <Button loading={busy === `${office.id}:save`} disabled={!dirty} onClick={() => void saveOffice(office)}>Save changes</Button>
-                <Button variant="danger" loading={busy === `${office.id}:delete`} onClick={() => void deleteOffice(office)}>Delete</Button>
+                <Button loading={busy === `${office.id}:save`} disabled={!dirty} onClick={() => void saveOffice(office)}>{t("Save changes")}</Button>
+                <Button variant="danger" loading={busy === `${office.id}:delete`} onClick={() => void deleteOffice(office)}>{t("Delete")}</Button>
               </div>
             </article>
           );

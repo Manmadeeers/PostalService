@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import { Feedback } from "./Feedback";
 import { FormField } from "./FormField";
 import { TextAreaField } from "./TextAreaField";
+import { useI18n } from "../i18n/I18nContext";
 
 interface ProfileValues {
   fullName: string;
@@ -31,6 +32,7 @@ function nullable(value: string) {
 }
 
 export function ProfileForm({ user, onSave }: ProfileFormProps) {
+  const { t } = useI18n();
   const initialValues = useMemo(() => valuesFromUser(user), [user]);
   const [values, setValues] = useState(initialValues);
   const [error, setError] = useState("");
@@ -63,7 +65,7 @@ export function ProfileForm({ user, onSave }: ProfileFormProps) {
     const phone = nullable(values.phone);
     if (phone && phone.length < 3) {
       setError(
-        "Enter a phone number with at least 3 characters or leave it blank.",
+        t("Enter a phone number with at least 3 characters or leave it blank."),
       );
       return;
     }
@@ -75,9 +77,9 @@ export function ProfileForm({ user, onSave }: ProfileFormProps) {
         phone,
         address: nullable(values.address),
       });
-      setMessage("Your profile details have been updated.");
+      setMessage(t("Your profile details have been updated."));
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
     }
@@ -121,11 +123,11 @@ export function ProfileForm({ user, onSave }: ProfileFormProps) {
       />
       <div className="profile-form-actions">
         <Button type="submit" loading={submitting} disabled={!dirty}>
-          Save profile
+          {t("Save profile")}
         </Button>
         {dirty && (
           <Button type="button" variant="quiet" onClick={reset}>
-            Discard changes
+            {t("Discard changes")}
           </Button>
         )}
       </div>

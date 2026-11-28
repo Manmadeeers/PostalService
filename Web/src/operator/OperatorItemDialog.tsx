@@ -17,6 +17,7 @@ import type {
   OperatorPostalItemDetail,
   OperatorTargetStatus,
 } from "./types";
+import { useI18n } from "../i18n/I18nContext";
 
 export function OperatorItemDialog({
   open,
@@ -35,6 +36,7 @@ export function OperatorItemDialog({
   onClose(): void;
   onUpdated(detail: OperatorPostalItemDetail): void;
 }) {
+  const { language, t } = useI18n();
   const [nextStatus, setNextStatus] = useState<OperatorTargetStatus | "">("");
   const [comment, setComment] = useState("");
   const [actionError, setActionError] = useState("");
@@ -76,7 +78,7 @@ export function OperatorItemDialog({
       (nextStatus === "rejected" || nextStatus === "returned") &&
       !normalizedComment
     ) {
-      setActionError(`Add a comment before marking this item as ${statusLabel(nextStatus).toLowerCase()}.`);
+      setActionError(t("Add a comment before marking this item as {status}.", { status: t(statusLabel(nextStatus)).toLowerCase() }));
       return;
     }
     setUpdating(true);
@@ -94,9 +96,9 @@ export function OperatorItemDialog({
       onUpdated(updated);
       setNextStatus(updated.item.allowedTransitions[0] ?? "");
       setComment("");
-      setMessage(`Item updated to ${updated.item.status.name.toLowerCase()}.`);
+      setMessage(t("Item updated to {status}.", { status: t(updated.item.status.name).toLowerCase() }));
     } catch (caught) {
-      setActionError(getErrorMessage(caught));
+      setActionError(t(getErrorMessage(caught)));
     } finally {
       setUpdating(false);
     }
@@ -118,17 +120,17 @@ export function OperatorItemDialog({
       >
         <header className="postal-dialog-header">
           <div>
-            <span className="form-eyebrow">Office item</span>
+            <span className="form-eyebrow">{t("Office item")}</span>
             <h2 id="operator-item-title">
-              {item?.trackingNumber ?? "Item details"}
+              {item?.trackingNumber ?? t("Item details")}
             </h2>
           </div>
           <Button variant="secondary" disabled={updating} onClick={onClose}>
-            Close
+            {t("Close")}
           </Button>
         </header>
 
-        {loading && <div className="large-loader" aria-label="Loading item details" />}
+        {loading && <div className="large-loader" aria-label={t("Loading item details")} />}
         {error && <Feedback tone="error">{error}</Feedback>}
 
         {item && detail && (
@@ -136,14 +138,14 @@ export function OperatorItemDialog({
             <div className="postal-detail-summary">
               <div>
                 <PostalItemStatusBadge status={item.status} />
-                <strong>{item.type.name}</strong>
-                <span>Updated {formatDateTime(item.updatedAt)}</span>
+                <strong>{t(item.type.name)}</strong>
+                <span>{t("Updated {date}", { date: formatDateTime(item.updatedAt, language) })}</span>
               </div>
               <dl>
-                <div><dt>Weight</dt><dd>{formatWeight(item.weightGrams)}</dd></div>
-                <div><dt>Declared value</dt><dd>{item.declaredValue}</dd></div>
-                <div><dt>Payment</dt><dd>{paymentMethodLabel(item.paymentMethod)}</dd></div>
-                <div><dt>Created</dt><dd>{formatDateTime(item.createdAt)}</dd></div>
+                <div><dt>{t("Weight")}</dt><dd>{formatWeight(item.weightGrams, language)}</dd></div>
+                <div><dt>{t("Declared value")}</dt><dd>{item.declaredValue}</dd></div>
+                <div><dt>{t("Payment")}</dt><dd>{t(paymentMethodLabel(item.paymentMethod))}</dd></div>
+                <div><dt>{t("Created")}</dt><dd>{formatDateTime(item.createdAt, language)}</dd></div>
               </dl>
             </div>
 
@@ -151,21 +153,21 @@ export function OperatorItemDialog({
               <article className="postal-detail-card">
                 <span className="postal-detail-icon"><UserIcon /></span>
                 <div>
-                  <span className="form-eyebrow">Sender</span>
+                  <span className="form-eyebrow">{t("Sender")}</span>
                   <h3>{item.sender.fullName}</h3>
                   <p>{item.sender.email}</p>
-                  <p>{item.sender.phone ?? "Phone not provided"}</p>
-                  <p>{item.sender.address ?? "Address not provided"}</p>
+                  <p>{item.sender.phone ?? t("Phone not provided")}</p>
+                  <p>{item.sender.address ?? t("Address not provided")}</p>
                 </div>
               </article>
               <article className="postal-detail-card">
                 <span className="postal-detail-icon"><UserIcon /></span>
                 <div>
-                  <span className="form-eyebrow">Recipient</span>
+                  <span className="form-eyebrow">{t("Recipient")}</span>
                   <h3>{item.recipient.fullName}</h3>
-                  <p>{item.recipient.email ?? "Email not provided"}</p>
-                  <p>{item.recipient.phone ?? "Phone not provided"}</p>
-                  <p>{item.recipient.address ?? "Address not provided"}</p>
+                  <p>{item.recipient.email ?? t("Email not provided")}</p>
+                  <p>{item.recipient.phone ?? t("Phone not provided")}</p>
+                  <p>{item.recipient.address ?? t("Address not provided")}</p>
                 </div>
               </article>
             </div>
@@ -173,9 +175,9 @@ export function OperatorItemDialog({
             <article className="postal-route-card">
               <span className="postal-detail-icon"><BuildingIcon /></span>
               <div className="postal-route-points">
-                <div><span>Origin</span><strong>{item.originOffice.postIndex}</strong><p>{item.originOffice.address}</p></div>
-                <div><span>Current office</span><strong>{item.currentOffice.postIndex}</strong><p>{item.currentOffice.address}</p></div>
-                <div><span>Destination</span><strong>{item.destinationOffice.postIndex}</strong><p>{item.destinationOffice.address}</p></div>
+                <div><span>{t("Origin")}</span><strong>{item.originOffice.postIndex}</strong><p>{item.originOffice.address}</p></div>
+                <div><span>{t("Current office")}</span><strong>{item.currentOffice.postIndex}</strong><p>{item.currentOffice.address}</p></div>
+                <div><span>{t("Destination")}</span><strong>{item.destinationOffice.postIndex}</strong><p>{item.destinationOffice.address}</p></div>
               </div>
             </article>
 
@@ -183,8 +185,8 @@ export function OperatorItemDialog({
               <div className="postal-section-title">
                 <PackageIcon />
                 <div>
-                  <span className="form-eyebrow">Audit trail</span>
-                  <h3>Tracking events</h3>
+                  <span className="form-eyebrow">{t("Audit trail")}</span>
+                  <h3>{t("Tracking events")}</h3>
                 </div>
               </div>
               <TrackingTimeline
@@ -197,12 +199,12 @@ export function OperatorItemDialog({
 
             <section className="operator-status-panel" aria-labelledby="operator-status-title">
               <header>
-                <span className="form-eyebrow">Item action</span>
-                <h3 id="operator-status-title">Update status</h3>
+                <span className="form-eyebrow">{t("Item action")}</span>
+                <h3 id="operator-status-title">{t("Update status")}</h3>
               </header>
               {item.allowedTransitions.length === 0 ? (
                 <p className="operator-no-actions">
-                  No status actions are available for this item at your post office.
+                  {t("No status actions are available for this item at your post office.")}
                 </p>
               ) : (
                 <form className="operator-status-form" onSubmit={updateStatus}>
@@ -217,7 +219,7 @@ export function OperatorItemDialog({
                     }}
                   >
                     {item.allowedTransitions.map((status) => (
-                      <option key={status} value={status}>{statusLabel(status)}</option>
+                      <option key={status} value={status}>{t(statusLabel(status))}</option>
                     ))}
                   </SelectField>
                   <TextAreaField
@@ -235,7 +237,7 @@ export function OperatorItemDialog({
                   />
                   {actionError && <Feedback tone="error">{actionError}</Feedback>}
                   {message && <Feedback tone="success">{message}</Feedback>}
-                  <Button type="submit" loading={updating}>Update item status</Button>
+                  <Button type="submit" loading={updating}>{t("Update item status")}</Button>
                 </form>
               )}
             </section>

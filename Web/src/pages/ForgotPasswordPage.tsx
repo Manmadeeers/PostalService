@@ -6,8 +6,10 @@ import { FormField } from "../components/FormField";
 import { KeyIcon, MailIcon } from "../components/Icons";
 import { apiRequest, getErrorMessage } from "../lib/api";
 import { AppLink } from "../lib/navigation";
+import { useI18n } from "../i18n/I18nContext";
 
 export function ForgotPasswordPage() {
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -25,9 +27,9 @@ export function ForgotPasswordPage() {
           body: JSON.stringify({ email }),
         },
       );
-      setMessage(result.message);
+      setMessage(t(result.message));
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
     }
@@ -45,10 +47,10 @@ export function ForgotPasswordPage() {
           description={message}
         />
         <Feedback tone="info">
-          The reset link is time-limited and can only be used once.
+          {t("The reset link is time-limited and can only be used once.")}
         </Feedback>
         <AppLink to="/login" className="button button-primary button-full">
-          Back to sign in
+          {t("Back to sign in")}
         </AppLink>
       </div>
     );
@@ -77,11 +79,11 @@ export function ForgotPasswordPage() {
           required
         />
         <Button type="submit" fullWidth loading={submitting}>
-          Send reset link
+          {t("Send reset link")}
         </Button>
       </form>
       <FormFooter>
-        <AppLink to="/login">Back to sign in</AppLink>
+        <AppLink to="/login">{t("Back to sign in")}</AppLink>
       </FormFooter>
     </div>
   );

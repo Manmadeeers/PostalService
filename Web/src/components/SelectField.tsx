@@ -1,4 +1,5 @@
 import { useId, type SelectHTMLAttributes } from "react";
+import { useI18n } from "../i18n/I18nContext";
 
 interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label: string;
@@ -13,13 +14,14 @@ export function SelectField({
   children,
   ...props
 }: SelectFieldProps) {
+  const { t } = useI18n();
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
 
   return (
     <div className={`field ${className}`}>
       <label className="field-label" htmlFor={id}>
-        {label}
+        {t(label)}
       </label>
       <div className="select-wrap">
         <select
@@ -33,7 +35,7 @@ export function SelectField({
       </div>
       {hint && (
         <p className="field-hint" id={`${id}-hint`}>
-          {hint}
+          {t(hint)}
         </p>
       )}
     </div>
