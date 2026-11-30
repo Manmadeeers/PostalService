@@ -60,10 +60,30 @@ export function AccountPage() {
           user?.role === "admin"
             ? [{ label: "Admin workspace", to: "/admin", primary: true }]
             : user?.role === "operator"
-              ? [{ label: "Operator workspace", to: "/operator", primary: true }]
-            : user?.role === "client"
-              ? [{ label: "Postal items", to: "/postal-items", primary: true }]
-              : []
+              ? [
+                  {
+                    label: "Operator workspace",
+                    to: "/operator",
+                    primary: true,
+                  },
+                ]
+              : user?.role === "contractor"
+                ? [
+                    {
+                      label: "Contractor workspace",
+                      to: "/contractor",
+                      primary: true,
+                    },
+                  ]
+                : user?.role === "client"
+                  ? [
+                      {
+                        label: "Postal items",
+                        to: "/postal-items",
+                        primary: true,
+                      },
+                    ]
+                  : []
         }
       />
       <div className="account-content">
@@ -114,7 +134,9 @@ export function AccountPage() {
                 </div>
               </div>
               <p className="settings-description">
-                {t("Keep your contact and delivery details current. Email and account role are managed separately for security.")}
+                {t(
+                  "Keep your contact and delivery details current. Email and account role are managed separately for security.",
+                )}
               </p>
               {user && <ProfileForm user={user} onSave={updateProfile} />}
             </section>
@@ -129,7 +151,9 @@ export function AccountPage() {
                 </div>
               </header>
               <p className="settings-description">
-                {t("Changing your password signs out every other active session. This device will stay signed in.")}
+                {t(
+                  "Changing your password signs out every other active session. This device will stay signed in.",
+                )}
               </p>
               <form className="auth-form" onSubmit={changePassword}>
                 {message && <Feedback tone="success">{message}</Feedback>}

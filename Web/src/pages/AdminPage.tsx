@@ -3,6 +3,7 @@ import { AdminOfficesPanel } from "../admin/AdminOfficesPanel";
 import { AdminOperatorsPanel } from "../admin/AdminOperatorsPanel";
 import { AdminReportsPanel } from "../admin/AdminReportsPanel";
 import { AdminUsersPanel } from "../admin/AdminUsersPanel";
+import { AdminContractorsPanel } from "../admin/AdminContractorsPanel";
 import { useAuth } from "../auth/AuthContext";
 import { PortalHeader } from "../components/PortalHeader";
 import {
@@ -11,10 +12,12 @@ import {
   ShieldIcon,
   UserIcon,
   UsersIcon,
+  TruckIcon,
 } from "../components/Icons";
 import { useI18n } from "../i18n/I18nContext";
 
-type AdminModule = "users" | "operators" | "offices" | "reports";
+type AdminModule =
+  "users" | "operators" | "offices" | "contractors" | "reports";
 
 const modules = [
   {
@@ -34,6 +37,12 @@ const modules = [
     label: "Post offices",
     description: "Postal network",
     icon: BuildingIcon,
+  },
+  {
+    id: "contractors" as const,
+    label: "Contractors",
+    description: "Carriers and tariffs",
+    icon: TruckIcon,
   },
   {
     id: "reports" as const,
@@ -98,7 +107,11 @@ export function AdminPage() {
             <div>
               <span className="eyebrow">{t("Administration")}</span>
               <h1>{t("Admin workspace")}</h1>
-              <p>{t("Manage users, operators, post offices, and reports.")}</p>
+              <p>
+                {t(
+                  "Manage users, operators, contractors, post offices, and reports.",
+                )}
+              </p>
             </div>
           </section>
           {active === "users" && user && (
@@ -108,6 +121,9 @@ export function AdminPage() {
             <AdminOperatorsPanel request={authRequest} />
           )}
           {active === "offices" && <AdminOfficesPanel request={authRequest} />}
+          {active === "contractors" && (
+            <AdminContractorsPanel request={authRequest} download={download} />
+          )}
           {active === "reports" && <AdminReportsPanel download={download} />}
         </div>
       </div>

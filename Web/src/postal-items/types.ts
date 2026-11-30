@@ -27,6 +27,7 @@ export interface ClientPostOffice {
   postIndex: string;
   address: string;
   phone: string | null;
+  city: string | null;
 }
 
 export interface PostalItemStatus {
@@ -49,6 +50,21 @@ export interface PostalItemOffice {
   address: string;
 }
 
+export interface CarrierAssignment {
+  contractorId: string;
+  organizationName: string | null;
+  flightId: string;
+  flightNumber: string;
+  status:
+    "awaiting_handover" | "accepted" | "in_transit" | "delivered" | "cancelled";
+  reward: string;
+  shippingCost: string;
+  departureAt: string;
+  arrivalAt: string;
+  estimatedDeliveryAt: string;
+  acceptedAt?: string | null;
+}
+
 export interface PostalItem {
   id: string;
   trackingNumber: string;
@@ -63,6 +79,7 @@ export interface PostalItem {
   originOffice: PostalItemOffice;
   destinationOffice: PostalItemOffice;
   currentOffice: PostalItemOffice;
+  carrierAssignment: CarrierAssignment | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -130,20 +147,30 @@ export function statusTone(
   if (code === "collected") return "success";
   if (code === "cancelled" || code === "rejected") return "danger";
   if (code === "returned") return "warning";
-  if (code === "accepted" || code === "in_transit" || code === "ready_for_pickup") {
+  if (
+    code === "accepted" ||
+    code === "in_transit" ||
+    code === "ready_for_pickup"
+  ) {
     return "progress";
   }
   return "info";
 }
 
-export function formatDateTime(value: string, language: "en" | "ru" = "en"): string {
+export function formatDateTime(
+  value: string,
+  language: "en" | "ru" = "en",
+): string {
   return new Intl.DateTimeFormat(language === "ru" ? "ru-RU" : "en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
 }
 
-export function formatWeight(grams: number, language: "en" | "ru" = "en"): string {
+export function formatWeight(
+  grams: number,
+  language: "en" | "ru" = "en",
+): string {
   const locale = language === "ru" ? "ru-RU" : "en-GB";
   if (grams >= 1000) {
     return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(grams / 1000)} ${language === "ru" ? "кг" : "kg"}`;

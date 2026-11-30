@@ -111,7 +111,7 @@ export function ProfileForm({ user, onSave }: ProfileFormProps) {
         />
       </div>
       <TextAreaField
-        label="Delivery address"
+        label="Your address"
         icon="location"
         autoComplete="street-address"
         maxLength={500}

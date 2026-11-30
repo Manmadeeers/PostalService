@@ -307,10 +307,10 @@ describe('authentication workflow', () => {
       .send({
         postIndex: `OFF-${randomUUID().slice(0, 8)}`,
         address: '10 Admin Route',
-        phone: '+375290000001',
       })
       .expect(201);
     const officeId = createdOffice.body.office.id as string;
+    expect(createdOffice.body.office.phone).toBeNull();
 
     const createdOperator = await request(app)
       .post('/admin/operators')

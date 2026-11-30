@@ -74,6 +74,19 @@ export function createOperatorRouter(
     }),
   );
 
+  router.post(
+    '/postal-items/:id/carrier-handoff',
+    asyncHandler(async (request, response) => {
+      const { id } = parseBody(
+        operatorPostalItemIdParamsSchema,
+        request.params,
+      );
+      response.json(
+        await operatorService.handoffToCarrier(requireUser(request.user), id),
+      );
+    }),
+  );
+
   return router;
 }
 

@@ -24,6 +24,7 @@ import type {
   CreatePostalItemInput,
   PostalItemListQuery,
 } from './postal-items.schemas.js';
+import { ContractorAssignmentService } from '../contractors/assignment.service.js';
 
 interface PostalItemRow {
   id: string;
@@ -58,6 +59,16 @@ interface PostalItemRow {
   currentOfficeAddress: string;
   createdAt: Date;
   updatedAt: Date;
+  contractorId: string | null;
+  contractorFlightId: string | null;
+  carrierStatus: PostalItem['carrierStatus'];
+  carrierReward: string | null;
+  clientShippingCost: string | null;
+  estimatedDeliveryAt: Date | null;
+  flightNumber: string | null;
+  flightDepartureAt: Date | null;
+  flightArrivalAt: Date | null;
+  contractorOrganizationName: string | null;
 }
 
 interface PostalItemEventRow {
@@ -74,6 +85,7 @@ interface PostalItemEventRow {
 }
 
 export class PostalItemsService {
+  private readonly assignments = new ContractorAssignmentService();
   constructor(private readonly dataSource: DataSource) {}
 
   async listTypes() {
@@ -215,6 +227,7 @@ export class PostalItemsService {
         { id: item.id },
         {
           currentStatusCode: 'cancelled',
+          carrierStatus: item.contractorId ? 'cancelled' : null,
           updatedAt: new Date(),
         },
       );
@@ -340,6 +353,8 @@ export class PostalItemsService {
       comment: 'Postal item created by client',
     });
 
+    await this.assignments.assignNewPostalItem(manager, item);
+
     return item.id;
   }
 
@@ -352,6 +367,12 @@ export class PostalItemsService {
         'itemType',
         'itemType.id = item.item_type_id',
       )
+      .leftJoin(
+        'contractor_flights',
+        'carrierFlight',
+        'carrierFlight.id = item.contractor_flight_id',
+      )
+      .leftJoin('contractors', 'carrier', 'carrier.id = item.contractor_id')
       .innerJoin(
         'postal_item_statuses',
         'itemStatus',
@@ -403,7 +424,17 @@ export class PostalItemsService {
       .addSelect('currentOffice.post_index', 'currentPostIndex')
       .addSelect('currentOffice.address', 'currentOfficeAddress')
       .addSelect('item.createdAt', 'createdAt')
-      .addSelect('item.updatedAt', 'updatedAt');
+      .addSelect('item.updatedAt', 'updatedAt')
+      .addSelect('item.contractorId', 'contractorId')
+      .addSelect('item.contractorFlightId', 'contractorFlightId')
+      .addSelect('item.carrierStatus', 'carrierStatus')
+      .addSelect('item.carrierReward', 'carrierReward')
+      .addSelect('item.clientShippingCost', 'clientShippingCost')
+      .addSelect('item.estimatedDeliveryAt', 'estimatedDeliveryAt')
+      .addSelect('carrierFlight.flight_number', 'flightNumber')
+      .addSelect('carrierFlight.departure_at', 'flightDepartureAt')
+      .addSelect('carrierFlight.arrival_at', 'flightArrivalAt')
+      .addSelect('carrier.organization_name', 'contractorOrganizationName');
   }
 
   private async getHistory(itemId: string, includePrivateDetails: boolean) {
@@ -506,6 +537,26 @@ export class PostalItemsService {
         postIndex: row.currentPostIndex,
         address: row.currentOfficeAddress,
       },
+      carrierAssignment: row.contractorId
+        ? {
+            contractorId: row.contractorId,
+            organizationName: row.contractorOrganizationName,
+            flightId: row.contractorFlightId,
+            flightNumber: row.flightNumber,
+            status: row.carrierStatus,
+            reward: row.carrierReward,
+            shippingCost: row.clientShippingCost,
+            departureAt: row.flightDepartureAt
+              ? toIsoString(row.flightDepartureAt)
+              : null,
+            arrivalAt: row.flightArrivalAt
+              ? toIsoString(row.flightArrivalAt)
+              : null,
+            estimatedDeliveryAt: row.estimatedDeliveryAt
+              ? toIsoString(row.estimatedDeliveryAt)
+              : null,
+          }
+        : null,
       createdAt: toIsoString(row.createdAt),
       updatedAt: toIsoString(row.updatedAt),
     };

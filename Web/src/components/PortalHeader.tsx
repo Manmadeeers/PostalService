@@ -4,6 +4,7 @@ import { AppLink, navigate } from "../lib/navigation";
 import { useI18n } from "../i18n/I18nContext";
 import { LanguageToggle, PostalMark, ThemeToggle } from "./AuthShell";
 import { Button } from "./Button";
+import { NotificationCenter } from "./NotificationCenter";
 
 export interface PortalHeaderLink {
   label: string;
@@ -44,6 +45,7 @@ export function PortalHeader({
             {t(link.label)}
           </AppLink>
         ))}
+        <NotificationCenter />
         <LanguageToggle />
         <ThemeToggle />
         <Button variant="secondary" loading={signingOut} onClick={signOut}>

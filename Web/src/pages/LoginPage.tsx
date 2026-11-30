@@ -94,6 +94,10 @@ export function LoginPage() {
       <FormFooter>
         {t("No account?")}{" "}
         <AppLink to="/register">{t("Create an account")}</AppLink>
+        <span className="form-footer-divider"> · </span>
+        <AppLink to="/contractor-register">
+          {t("Register as contractor")}
+        </AppLink>
       </FormFooter>
     </div>
   );

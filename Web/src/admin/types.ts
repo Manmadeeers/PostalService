@@ -19,6 +19,7 @@ export interface PostOffice {
   postIndex: string;
   address: string;
   phone: string | null;
+  city: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,10 +29,12 @@ export const USER_ROLES: UserRole[] = [
   "operator",
   "support",
   "admin",
+  "contractor",
 ];
 
 export function roleLabel(role: UserRole) {
   if (role === "admin") return "Administrator";
   if (role === "support") return "Support specialist";
+  if (role === "contractor") return "Contractor";
   return role.charAt(0).toUpperCase() + role.slice(1);
 }

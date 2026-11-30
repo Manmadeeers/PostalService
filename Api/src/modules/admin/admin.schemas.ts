@@ -59,12 +59,13 @@ export const officeFiltersSchema = z.object({
   postIndex: z.string().trim().max(32).optional(),
   address: z.string().trim().max(500).optional(),
   phone: z.string().trim().max(32).optional(),
+  city: z.string().trim().max(120).optional(),
 });
 
 export const createOfficeSchema = z.object({
   postIndex: z.string().trim().min(1).max(32),
   address: z.string().trim().min(1).max(500),
-  phone: trimmedNullable(32, 3).optional(),
+  city: trimmedNullable(120).optional(),
 });
 
 export const updateOfficeSchema = z
@@ -72,10 +73,14 @@ export const updateOfficeSchema = z
     postIndex: z.string().trim().min(1).max(32).optional(),
     address: z.string().trim().min(1).max(500).optional(),
     phone: trimmedNullable(32, 3).optional(),
+    city: trimmedNullable(120).optional(),
   })
   .refine(
-    ({ postIndex, address, phone }) =>
-      postIndex !== undefined || address !== undefined || phone !== undefined,
+    ({ postIndex, address, phone, city }) =>
+      postIndex !== undefined ||
+      address !== undefined ||
+      phone !== undefined ||
+      city !== undefined,
     { message: 'At least one office field must be provided' },
   );
 
