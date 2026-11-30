@@ -6,6 +6,7 @@ import { PortalHeader } from "../components/PortalHeader";
 import { ApiError, getErrorMessage } from "../lib/api";
 import { AppLink } from "../lib/navigation";
 import { OperatorQueue } from "../operator/OperatorQueue";
+import { OperatorCreatePostalItem } from "../operator/OperatorCreatePostalItem";
 import type { OperatorDashboard } from "../operator/types";
 import { useI18n } from "../i18n/I18nContext";
 
@@ -22,7 +23,9 @@ function SummaryCard({
 }) {
   return (
     <article className="operator-summary-card">
-      <span className="operator-summary-icon" aria-hidden="true">{icon}</span>
+      <span className="operator-summary-icon" aria-hidden="true">
+        {icon}
+      </span>
       <div>
         <span>{label}</span>
         <strong>{value}</strong>
@@ -50,7 +53,8 @@ export function OperatorDashboardPage() {
     } catch (caught) {
       setDashboard(null);
       setOfficeRequired(
-        caught instanceof ApiError && caught.code === "OPERATOR_OFFICE_REQUIRED",
+        caught instanceof ApiError &&
+          caught.code === "OPERATOR_OFFICE_REQUIRED",
       );
       setError(t(getErrorMessage(caught)));
     } finally {
@@ -79,19 +83,29 @@ export function OperatorDashboardPage() {
           </div>
           {dashboard && (
             <div className="operator-office-ticket">
-              <span className="operator-office-icon"><BuildingIcon /></span>
+              <span className="operator-office-icon">
+                <BuildingIcon />
+              </span>
               <div>
                 <span>{t("Assigned post office")}</span>
                 <strong>{dashboard.office.postIndex}</strong>
                 <p>{dashboard.office.address}</p>
-                {dashboard.office.phone && <small>{dashboard.office.phone}</small>}
+                {dashboard.office.isWarehouse && (
+                  <small>{t("Warehouse")}</small>
+                )}
+                {dashboard.office.phone && (
+                  <small>{dashboard.office.phone}</small>
+                )}
               </div>
             </div>
           )}
         </section>
 
         {loading && !dashboard && (
-          <section className="postal-panel operator-loading" aria-label={t("Loading operator workspace")}>
+          <section
+            className="postal-panel operator-loading"
+            aria-label={t("Loading operator workspace")}
+          >
             <div className="large-loader" />
             <p>{t("Loading your post office…")}</p>
           </section>
@@ -102,7 +116,9 @@ export function OperatorDashboardPage() {
             <Feedback tone="error">{error}</Feedback>
             {officeRequired && (
               <p>
-                {t("An administrator must assign your operator account to a post office before you can process postal items. You can still update your details in")}{" "}
+                {t(
+                  "An administrator must assign your operator account to a post office before you can process postal items. You can still update your details in",
+                )}{" "}
                 <AppLink to="/account">{t("account settings")}</AppLink>.
               </p>
             )}
@@ -111,7 +127,10 @@ export function OperatorDashboardPage() {
 
         {dashboard && (
           <>
-            <section className="operator-summary-grid" aria-label={t("Post office summary")}>
+            <section
+              className="operator-summary-grid"
+              aria-label={t("Post office summary")}
+            >
               <SummaryCard
                 label={t("Open tasks")}
                 value={dashboard.summary.openTasks}
@@ -137,6 +156,12 @@ export function OperatorDashboardPage() {
                 icon={<ClockIcon />}
               />
             </section>
+
+            <OperatorCreatePostalItem
+              officeId={dashboard.office.id}
+              request={authRequest}
+              onCreated={itemUpdated}
+            />
 
             <OperatorQueue
               officeId={dashboard.office.id}

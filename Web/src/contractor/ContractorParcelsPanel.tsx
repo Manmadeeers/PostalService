@@ -9,7 +9,7 @@ import { formatDateTime, formatWeight } from "../postal-items/types";
 import {
   carrierStatusLabel,
   type CarrierStatus,
-  type ContractorFlight,
+  type ContractorFlightOption,
   type ContractorParcel,
 } from "./types";
 
@@ -32,7 +32,7 @@ export function ContractorParcelsPanel({
   const [status, setStatus] = useState("");
   const [flightId, setFlightId] = useState("");
   const [items, setItems] = useState<ContractorParcel[]>([]);
-  const [flights, setFlights] = useState<ContractorFlight[]>([]);
+  const [flights, setFlights] = useState<ContractorFlightOption[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(0);
   const [total, setTotal] = useState(0);
@@ -46,19 +46,15 @@ export function ContractorParcelsPanel({
       const params = new URLSearchParams({ page: String(page), limit: "12" });
       if (status) params.set("status", status);
       if (flightId) params.set("flightId", flightId);
-      const [parcelResult, flightResult] = await Promise.all([
-        request<{
-          items: ContractorParcel[];
-          pagination: { pages: number; total: number };
-        }>(`/contractors/postal-items?${params.toString()}`),
-        request<{ flights: ContractorFlight[] }>(
-          "/contractors/flights?limit=100",
-        ),
-      ]);
+      const parcelResult = await request<{
+        items: ContractorParcel[];
+        flightOptions: ContractorFlightOption[];
+        pagination: { pages: number; total: number };
+      }>(`/contractors/postal-items?${params.toString()}`);
       setItems(parcelResult.items);
       setPages(parcelResult.pagination.pages);
       setTotal(parcelResult.pagination.total);
-      setFlights(flightResult.flights);
+      setFlights(parcelResult.flightOptions);
     } catch (caught) {
       setError(t(getErrorMessage(caught)));
     } finally {
@@ -184,12 +180,20 @@ export function ContractorParcelsPanel({
                 <dd>{item.reward}</dd>
               </div>
               <div>
+                <dt>{t("Postal status")}</dt>
+                <dd>{t(item.postalStatus)}</dd>
+              </div>
+              <div>
                 <dt>{t("Departure")}</dt>
                 <dd>{formatDateTime(item.departureAt, language)}</dd>
               </div>
               <div>
                 <dt>{t("Arrival")}</dt>
                 <dd>{formatDateTime(item.arrivalAt, language)}</dd>
+              </div>
+              <div>
+                <dt>{t("Estimated delivery")}</dt>
+                <dd>{formatDateTime(item.estimatedDeliveryAt, language)}</dd>
               </div>
             </dl>
           </article>

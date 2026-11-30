@@ -26,6 +26,7 @@ import {
   ContractorSchema,
   NotificationSchema,
 } from '../../database/schemas/contractor.schema.js';
+import { ContractorAssignmentService } from '../contractors/assignment.service.js';
 
 const DESTINATION_VISIBLE_STATUSES: readonly PostalItemStatusCode[] = [
   'in_transit',
@@ -103,12 +104,14 @@ interface StatusNotification {
 }
 
 export class OperatorService {
+  private readonly assignments = new ContractorAssignmentService();
   constructor(
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
   ) {}
 
   async dashboard(operator: RequestUser) {
+    await this.synchronizeCarrierAssignments();
     const officeId = this.requireOffice(operator);
     const office = await this.dataSource
       .getRepository(PostOfficeSchema)
@@ -193,6 +196,7 @@ export class OperatorService {
   }
 
   async list(operator: RequestUser, filters: OperatorPostalItemListQuery) {
+    await this.synchronizeCarrierAssignments();
     const officeId = this.requireOffice(operator);
     const query = this.applyOfficeVisibility(this.createItemQuery(), officeId);
 
@@ -251,6 +255,7 @@ export class OperatorService {
   }
 
   async get(operator: RequestUser, itemId: string) {
+    await this.synchronizeCarrierAssignments();
     const officeId = this.requireOffice(operator);
     const row = await this.applyOfficeVisibility(
       this.createItemQuery().where('item.id = :itemId', { itemId }),
@@ -364,7 +369,7 @@ export class OperatorService {
 
   async handoffToCarrier(operator: RequestUser, itemId: string) {
     const officeId = this.requireOffice(operator);
-    await this.dataSource.transaction(async (manager) => {
+    const action = await this.dataSource.transaction(async (manager) => {
       const item = await manager
         .getRepository(PostalItemSchema)
         .createQueryBuilder('item')
@@ -401,11 +406,13 @@ export class OperatorService {
         flight.status !== 'scheduled' ||
         flight.departureAt.getTime() <= Date.now()
       ) {
-        throw new AppError(
-          409,
-          'The assigned flight is no longer available',
-          'ASSIGNED_FLIGHT_UNAVAILABLE',
+        const replacement = await this.assignments.reassignExistingPostalItem(
+          manager,
+          item,
+          true,
+          false,
         );
+        return replacement.assigned ? 'reassigned' : 'unassigned';
       }
       const occupiedRow = await manager
         .getRepository(PostalItemSchema)
@@ -422,11 +429,13 @@ export class OperatorService {
         Number(occupiedRow?.weight ?? 0) + item.weightGrams >
         flight.maxWeightGrams
       ) {
-        throw new AppError(
-          409,
-          'The assigned flight has insufficient free capacity',
-          'FLIGHT_CAPACITY_EXCEEDED',
+        const replacement = await this.assignments.reassignExistingPostalItem(
+          manager,
+          item,
+          true,
+          false,
         );
+        return replacement.assigned ? 'reassigned' : 'unassigned';
       }
       await manager.getRepository(PostalItemSchema).update(
         { id: item.id },
@@ -452,8 +461,9 @@ export class OperatorService {
         },
         readAt: null,
       });
+      return 'handed_off';
     });
-    return this.get(operator, itemId);
+    return { ...(await this.get(operator, itemId)), action };
   }
 
   private createItemQuery(): SelectQueryBuilder<PostalItem> {
@@ -790,6 +800,12 @@ export class OperatorService {
       );
     }
     return operator.officeId;
+  }
+
+  private async synchronizeCarrierAssignments(): Promise<void> {
+    await this.dataSource.transaction((manager) =>
+      this.assignments.reassignMissedPostalItems(manager),
+    );
   }
 
   private itemNotFound() {

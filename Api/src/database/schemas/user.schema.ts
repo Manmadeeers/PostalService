@@ -3,11 +3,19 @@ import { EntitySchema } from 'typeorm';
 export const USER_ROLES = [
   'client',
   'operator',
+  'warehouse_operator',
   'support',
   'admin',
   'contractor',
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+
+export const OPERATOR_ROLES = ['operator', 'warehouse_operator'] as const;
+export type OperatorRole = (typeof OPERATOR_ROLES)[number];
+
+export function isOperatorRole(role: UserRole): role is OperatorRole {
+  return OPERATOR_ROLES.includes(role as OperatorRole);
+}
 
 export interface User {
   id: string;

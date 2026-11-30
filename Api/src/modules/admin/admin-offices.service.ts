@@ -39,6 +39,11 @@ export class AdminOfficesService {
     if (filters.city) {
       query.andWhere('office.city ILIKE :city', { city: `%${filters.city}%` });
     }
+    if (filters.isWarehouse !== undefined) {
+      query.andWhere('office.isWarehouse = :isWarehouse', {
+        isWarehouse: filters.isWarehouse,
+      });
+    }
     return query.getMany();
   }
 
@@ -49,6 +54,7 @@ export class AdminOfficesService {
         address: input.address,
         phone: null,
         city: input.city ?? null,
+        isWarehouse: input.isWarehouse,
       });
     } catch (error: unknown) {
       this.rethrowUniqueIndex(error);
@@ -62,6 +68,18 @@ export class AdminOfficesService {
   ): Promise<PostOffice> {
     const repository = this.dataSource.getRepository(PostOfficeSchema);
     try {
+      if (input.isWarehouse === false) {
+        const warehouseOperators = await this.dataSource
+          .getRepository(UserSchema)
+          .countBy({ officeId, role: 'warehouse_operator' });
+        if (warehouseOperators > 0) {
+          throw new AppError(
+            400,
+            'Cannot remove warehouse status while warehouse operators are assigned',
+            'OFFICE_HAS_WAREHOUSE_OPERATORS',
+          );
+        }
+      }
       const result = await repository.update({ id: officeId }, input);
       if (!result.affected) throw this.officeNotFound();
     } catch (error: unknown) {

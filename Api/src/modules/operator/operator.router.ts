@@ -7,6 +7,8 @@ import { parseBody, parseQuery } from '../../lib/validation.js';
 import { createAuthenticationMiddleware } from '../../middleware/authenticate.js';
 import { requireRole } from '../../middleware/authorize.js';
 import type { MailService } from '../mail/mail.service.js';
+import { createOperatorPostalItemSchema } from '../postal-items/postal-items.schemas.js';
+import { PostalItemsService } from '../postal-items/postal-items.service.js';
 import {
   operatorPostalItemIdParamsSchema,
   operatorPostalItemListQuerySchema,
@@ -21,14 +23,42 @@ export function createOperatorRouter(
 ): Router {
   const router = Router();
   const operatorService = new OperatorService(dataSource, mailService);
+  const postalItemsService = new PostalItemsService(dataSource);
   const authenticate = createAuthenticationMiddleware(dataSource, environment);
 
-  router.use(authenticate, requireRole('operator'));
+  router.use(authenticate, requireRole('operator', 'warehouse_operator'));
 
   router.get(
     '/dashboard',
     asyncHandler(async (request, response) => {
       response.json(await operatorService.dashboard(requireUser(request.user)));
+    }),
+  );
+
+  router.get(
+    '/postal-item-types',
+    asyncHandler(async (_request, response) => {
+      response.json({ types: await postalItemsService.listTypes() });
+    }),
+  );
+
+  router.get(
+    '/post-offices',
+    asyncHandler(async (_request, response) => {
+      response.json({ offices: await postalItemsService.listPostOffices() });
+    }),
+  );
+
+  router.post(
+    '/postal-items',
+    asyncHandler(async (request, response) => {
+      const operator = requireUser(request.user);
+      const input = parseBody(createOperatorPostalItemSchema, request.body);
+      const itemId = await postalItemsService.createForOperator(
+        operator,
+        input,
+      );
+      response.status(201).json(await operatorService.get(operator, itemId));
     }),
   );
 

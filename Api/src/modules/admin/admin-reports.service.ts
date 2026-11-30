@@ -1,7 +1,10 @@
 import ExcelJS from 'exceljs';
 import type { DataSource } from 'typeorm';
 import { PostOfficeSchema } from '../../database/schemas/post-office.schema.js';
-import { UserSchema, type UserRole } from '../../database/schemas/user.schema.js';
+import {
+  UserSchema,
+  type UserRole,
+} from '../../database/schemas/user.schema.js';
 
 interface ReportUser {
   id: string;
@@ -18,13 +21,24 @@ interface ReportOffice {
   postIndex: string;
   address: string;
   phone: string | null;
+  isWarehouse: boolean;
   operators: number;
   createdAt: Date;
 }
 
 interface AdminReport {
   generatedAt: Date;
-  summary: Record<'users' | 'clients' | 'operators' | 'support' | 'admins' | 'offices', number>;
+  summary: Record<
+    | 'users'
+    | 'clients'
+    | 'operators'
+    | 'warehouseOperators'
+    | 'support'
+    | 'admins'
+    | 'offices'
+    | 'warehouses',
+    number
+  >;
   users: ReportUser[];
   offices: ReportOffice[];
 }
@@ -40,7 +54,10 @@ export class AdminReportsService {
 
   async export(format: 'csv' | 'pdf' | 'xlsx'): Promise<ExportedReport> {
     const report = await this.collect();
-    const stamp = report.generatedAt.toISOString().replaceAll(':', '-').replaceAll('.', '-');
+    const stamp = report.generatedAt
+      .toISOString()
+      .replaceAll(':', '-')
+      .replaceAll('.', '-');
 
     if (format === 'csv') {
       return {
@@ -92,14 +109,18 @@ export class AdminReportsService {
     const offices = await this.dataSource
       .getRepository(PostOfficeSchema)
       .createQueryBuilder('office')
-      .leftJoin('users', 'user', 'user.office_id = office.id AND user.role = :role', {
-        role: 'operator',
-      })
+      .leftJoin(
+        'users',
+        'user',
+        'user.office_id = office.id AND user.role IN (:...operatorRoles)',
+        { operatorRoles: ['operator', 'warehouse_operator'] },
+      )
       .select([
         'office.id AS id',
         'office.postIndex AS post_index',
         'office.address AS address',
         'office.phone AS phone',
+        'office.isWarehouse AS is_warehouse',
         'office.createdAt AS created_at',
         'COUNT(user.id)::int AS operators',
       ])
@@ -110,6 +131,7 @@ export class AdminReportsService {
         post_index: string;
         address: string;
         phone: string | null;
+        is_warehouse: boolean;
         created_at: Date;
         operators: number;
       }>();
@@ -128,20 +150,24 @@ export class AdminReportsService {
       postIndex: office.post_index,
       address: office.address,
       phone: office.phone,
+      isWarehouse: office.is_warehouse,
       operators: Number(office.operators),
       createdAt: new Date(office.created_at),
     }));
 
-    const count = (role: UserRole) => reportUsers.filter((user) => user.role === role).length;
+    const count = (role: UserRole) =>
+      reportUsers.filter((user) => user.role === role).length;
     return {
       generatedAt: new Date(),
       summary: {
         users: reportUsers.length,
         clients: count('client'),
         operators: count('operator'),
+        warehouseOperators: count('warehouse_operator'),
         support: count('support'),
         admins: count('admin'),
         offices: reportOffices.length,
+        warehouses: reportOffices.filter((office) => office.isWarehouse).length,
       },
       users: reportUsers,
       offices: reportOffices,
@@ -150,7 +176,7 @@ export class AdminReportsService {
 }
 
 function csv(value: unknown): string {
-  const text = value == null ? '' : String(value);
+  const text = reportText(value);
   return `"${text.replaceAll('"', '""')}"`;
 }
 
@@ -176,17 +202,29 @@ function buildCsv(report: AdminReport): Buffer {
     ]),
     [],
     ['Post offices'],
-    ['ID', 'Postal index', 'Address', 'Phone', 'Operators', 'Created at'],
+    [
+      'ID',
+      'Postal index',
+      'Address',
+      'Phone',
+      'Warehouse',
+      'Operators',
+      'Created at',
+    ],
     ...report.offices.map((office) => [
       office.id,
       office.postIndex,
       office.address,
       office.phone,
+      office.isWarehouse,
       office.operators,
       office.createdAt.toISOString(),
     ]),
   ];
-  return Buffer.from(`\ufeff${lines.map((line) => line.map(csv).join(',')).join('\n')}`, 'utf8');
+  return Buffer.from(
+    `\ufeff${lines.map((line) => line.map(csv).join(',')).join('\n')}`,
+    'utf8',
+  );
 }
 
 async function buildXlsx(report: AdminReport): Promise<ExcelJS.Buffer> {
@@ -199,10 +237,20 @@ async function buildXlsx(report: AdminReport): Promise<ExcelJS.Buffer> {
   summary.addRow(['Generated at', report.generatedAt.toISOString()]);
   summary.addRow([]);
   summary.addRow(['Metric', 'Value']);
-  Object.entries(report.summary).forEach(([metric, value]) => summary.addRow([metric, value]));
+  Object.entries(report.summary).forEach(([metric, value]) =>
+    summary.addRow([metric, value]),
+  );
 
   const users = workbook.addWorksheet('Users');
-  users.addRow(['ID', 'Full name', 'Email', 'Role', 'Phone', 'Office', 'Created at']);
+  users.addRow([
+    'ID',
+    'Full name',
+    'Email',
+    'Role',
+    'Phone',
+    'Office',
+    'Created at',
+  ]);
   report.users.forEach((user) =>
     users.addRow([
       user.id,
@@ -216,13 +264,22 @@ async function buildXlsx(report: AdminReport): Promise<ExcelJS.Buffer> {
   );
 
   const offices = workbook.addWorksheet('Post offices');
-  offices.addRow(['ID', 'Postal index', 'Address', 'Phone', 'Operators', 'Created at']);
+  offices.addRow([
+    'ID',
+    'Postal index',
+    'Address',
+    'Phone',
+    'Warehouse',
+    'Operators',
+    'Created at',
+  ]);
   report.offices.forEach((office) =>
     offices.addRow([
       office.id,
       office.postIndex,
       office.address,
       office.phone,
+      office.isWarehouse,
       office.operators,
       office.createdAt,
     ]),
@@ -237,7 +294,7 @@ async function buildXlsx(report: AdminReport): Promise<ExcelJS.Buffer> {
           12,
           ...(column.values ?? [])
             .slice(1)
-            .map((value) => String(value ?? '').length + 2),
+            .map((value) => reportText(value).length + 2),
         ),
       );
     });
@@ -246,11 +303,26 @@ async function buildXlsx(report: AdminReport): Promise<ExcelJS.Buffer> {
 }
 
 function pdfText(value: unknown): string {
-  return String(value ?? '')
+  return reportText(value)
     .replace(/[^\x20-\x7E]/g, '?')
     .replaceAll('\\', '\\\\')
     .replaceAll('(', '\\(')
     .replaceAll(')', '\\)');
+}
+
+function reportText(value: unknown): string {
+  if (value == null) return '';
+  if (value instanceof Date) return value.toISOString();
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    typeof value === 'boolean' ||
+    typeof value === 'symbol'
+  ) {
+    return value.toString();
+  }
+  return JSON.stringify(value) ?? '';
 }
 
 function buildPdf(report: AdminReport): Buffer {
@@ -263,18 +335,26 @@ function buildPdf(report: AdminReport): Buffer {
     '',
     'USERS',
     ...report.users.map(
-      (user) => `${user.fullName ?? 'Unnamed'} | ${user.email} | ${user.role} | ${user.officePostIndex ?? '-'}`,
+      (user) =>
+        `${user.fullName ?? 'Unnamed'} | ${user.email} | ${user.role} | ${user.officePostIndex ?? '-'}`,
     ),
     '',
     'POST OFFICES',
     ...report.offices.map(
-      (office) => `${office.postIndex} | ${office.address} | ${office.phone ?? '-'} | operators: ${office.operators}`,
+      (office) =>
+        `${office.postIndex} | ${office.address} | ${office.phone ?? '-'} | warehouse: ${office.isWarehouse ? 'yes' : 'no'} | operators: ${office.operators}`,
     ),
   ];
-  const pages = Array.from({ length: Math.ceil(lines.length / 43) || 1 }, (_, index) =>
-    lines.slice(index * 43, index * 43 + 43),
+  const pages = Array.from(
+    { length: Math.ceil(lines.length / 43) || 1 },
+    (_, index) => lines.slice(index * 43, index * 43 + 43),
   );
-  const objects: string[] = ['', '', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const objects: string[] = [
+    '',
+    '',
+    '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
   const pageIds: number[] = [];
 
   pages.forEach((pageLines) => {
@@ -289,8 +369,11 @@ function buildPdf(report: AdminReport): Buffer {
       ...pageLines.flatMap((line) => [`(${pdfText(line)}) Tj`, '0 -17 Td']),
       'ET',
     ].join('\n');
-    objects.push(`<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`);
-    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`;
+    objects.push(
+      `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+    );
+    objects[pageId] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`;
   });
 
   objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';

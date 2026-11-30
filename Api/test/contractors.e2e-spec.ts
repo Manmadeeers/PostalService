@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import ExcelJS from 'exceljs';
 import request from 'supertest';
 import AppDataSource from '../src/database/data-source.js';
 import {
@@ -21,6 +22,10 @@ import { createScheduleTemplate } from '../src/modules/contractors/schedule-xlsx
 describe('contractor workflow', () => {
   const suffix = randomUUID();
   const password = 'contractor workflow password';
+  const cities = {
+    origin: `Минск-${suffix.slice(0, 8)}`,
+    destination: `Лондон-${suffix.slice(0, 8)}`,
+  };
   const emails = {
     admin: `contractor-admin-${suffix}@example.com`,
     client: `contractor-client-${suffix}@example.com`,
@@ -36,6 +41,7 @@ describe('contractor workflow', () => {
   let applicationId: string;
   let contractorId: string;
   let postalItemId: string;
+  let operatorPostalItemId: string;
   let originOfficeId: string;
   let destinationOfficeId: string;
 
@@ -48,6 +54,11 @@ describe('contractor workflow', () => {
     if (postalItemId) {
       await AppDataSource.getRepository(PostalItemSchema).delete({
         id: postalItemId,
+      });
+    }
+    if (operatorPostalItemId) {
+      await AppDataSource.getRepository(PostalItemSchema).delete({
+        id: operatorPostalItemId,
       });
     }
     if (contractorId) {
@@ -78,13 +89,13 @@ describe('contractor workflow', () => {
       {
         postIndex: `CM-${suffix.slice(0, 8)}`,
         address: '1 Minsk Street',
-        city: 'Минск',
+        city: cities.origin,
         phone: null,
       },
       {
         postIndex: `CL-${suffix.slice(0, 8)}`,
         address: '1 London Street',
-        city: 'Лондон',
+        city: cities.destination,
         phone: null,
       },
     ]);
@@ -128,7 +139,13 @@ describe('contractor workflow', () => {
       environment,
       mailService,
     });
-    const schedule = await createScheduleTemplate();
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      (await createScheduleTemplate()) as unknown as ExcelJS.Buffer,
+    );
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
+    workbook.worksheets[0]!.getCell(2, 5).value = cities.destination;
+    const schedule = Buffer.from(await workbook.xlsx.writeBuffer());
     const submitted = await request(app)
       .post('/contractors/applications')
       .field('organizationName', 'International Carrier')
@@ -139,6 +156,12 @@ describe('contractor workflow', () => {
       .field('password', password)
       .field('pricePerKg', '2.50')
       .field('pricePer100Km', '5.00')
+      .field(
+        'routes',
+        JSON.stringify([
+          { originCity: cities.origin, destinationCity: cities.destination },
+        ]),
+      )
       .attach('schedule', schedule, {
         filename: 'schedule.xlsx',
         contentType:
@@ -147,7 +170,7 @@ describe('contractor workflow', () => {
       .expect(201);
     applicationId = submitted.body.application.id as string;
     expect(submitted.body.application.routes).toEqual([
-      { originCity: 'Минск', destinationCity: 'Лондон' },
+      { originCity: cities.origin, destinationCity: cities.destination },
     ]);
 
     const adminToken = await login(app, emails.admin, password);
@@ -205,6 +228,28 @@ describe('contractor workflow', () => {
     });
 
     const operatorToken = await login(app, emails.operator, password);
+    const operatorCreated = await request(app)
+      .post('/operator/postal-items')
+      .set('Authorization', bearer(operatorToken))
+      .send({
+        senderEmail: emails.client,
+        itemTypeId: itemType.id,
+        destinationOfficeId,
+        weightGrams: 1000,
+        declaredValue: 5,
+        paymentMethod: 'cash',
+        recipient: {
+          fullName: 'Second London Recipient',
+          address: 'Second London Address',
+        },
+      })
+      .expect(201);
+    operatorPostalItemId = operatorCreated.body.item.id as string;
+    expect(operatorCreated.body.item.carrierAssignment).toMatchObject({
+      contractorId,
+      status: 'awaiting_handover',
+    });
+
     await request(app)
       .patch(`/operator/postal-items/${postalItemId}/status`)
       .set('Authorization', bearer(operatorToken))

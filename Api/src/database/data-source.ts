@@ -8,6 +8,7 @@ import { AddPostalItems1795650000000 } from './migrations/1795650000000-AddPosta
 import { AddContractors1795750000000 } from './migrations/1795750000000-AddContractors.js';
 import { AllowContractorReapplication1795760000000 } from './migrations/1795760000000-AllowContractorReapplication.js';
 import { AddArrivalInCurrentMonth1796000000000 } from './migrations/1796000000000-AddArrivalInCurrentMonth.js';
+import { AddWarehouses1796100000000 } from './migrations/1796100000000-AddWarehouses.js';
 import { AuthSessionSchema } from './schemas/auth-session.schema.js';
 import { EmailVerificationTokenSchema } from './schemas/email-verification-token.schema.js';
 import { PasswordResetTokenSchema } from './schemas/password-reset-token.schema.js';
@@ -61,6 +62,7 @@ const AppDataSource = new DataSource({
     AddContractors1795750000000,
     AllowContractorReapplication1795760000000,
     AddArrivalInCurrentMonth1796000000000,
+    AddWarehouses1796100000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   migrationsRun: false,

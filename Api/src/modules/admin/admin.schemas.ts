@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { USER_ROLES } from '../../database/schemas/user.schema.js';
+import {
+  OPERATOR_ROLES,
+  USER_ROLES,
+} from '../../database/schemas/user.schema.js';
 
 const trimmedNullable = (maximum: number, minimum = 1) =>
   z.string().trim().min(minimum).max(maximum).nullable();
@@ -35,6 +38,7 @@ export const createOperatorSchema = z.object({
   address: trimmedNullable(500).optional(),
   phone: trimmedNullable(32, 3).optional(),
   officeId: z.uuid().nullable().optional(),
+  role: z.enum(OPERATOR_ROLES).default('operator'),
 });
 
 export const updateOperatorSchema = z
@@ -44,14 +48,16 @@ export const updateOperatorSchema = z
     address: trimmedNullable(500).optional(),
     phone: trimmedNullable(32, 3).optional(),
     officeId: z.uuid().nullable().optional(),
+    role: z.enum(OPERATOR_ROLES).optional(),
   })
   .refine(
-    ({ email, fullName, address, phone, officeId }) =>
+    ({ email, fullName, address, phone, officeId, role }) =>
       email !== undefined ||
       fullName !== undefined ||
       address !== undefined ||
       phone !== undefined ||
-      officeId !== undefined,
+      officeId !== undefined ||
+      role !== undefined,
     { message: 'At least one operator field must be provided' },
   );
 
@@ -60,12 +66,17 @@ export const officeFiltersSchema = z.object({
   address: z.string().trim().max(500).optional(),
   phone: z.string().trim().max(32).optional(),
   city: z.string().trim().max(120).optional(),
+  isWarehouse: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 });
 
 export const createOfficeSchema = z.object({
   postIndex: z.string().trim().min(1).max(32),
   address: z.string().trim().min(1).max(500),
   city: trimmedNullable(120).optional(),
+  isWarehouse: z.boolean().default(false),
 });
 
 export const updateOfficeSchema = z
@@ -74,13 +85,15 @@ export const updateOfficeSchema = z
     address: z.string().trim().min(1).max(500).optional(),
     phone: trimmedNullable(32, 3).optional(),
     city: trimmedNullable(120).optional(),
+    isWarehouse: z.boolean().optional(),
   })
   .refine(
-    ({ postIndex, address, phone, city }) =>
+    ({ postIndex, address, phone, city, isWarehouse }) =>
       postIndex !== undefined ||
       address !== undefined ||
       phone !== undefined ||
-      city !== undefined,
+      city !== undefined ||
+      isWarehouse !== undefined,
     { message: 'At least one office field must be provided' },
   );
 

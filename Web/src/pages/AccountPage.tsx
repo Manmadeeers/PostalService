@@ -59,7 +59,7 @@ export function AccountPage() {
         links={
           user?.role === "admin"
             ? [{ label: "Admin workspace", to: "/admin", primary: true }]
-            : user?.role === "operator"
+            : user?.role === "operator" || user?.role === "warehouse_operator"
               ? [
                   {
                     label: "Operator workspace",

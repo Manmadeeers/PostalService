@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import {
+  ContractorSchema,
   ContractorFlightSchema,
   NotificationSchema,
 } from '../../database/schemas/contractor.schema.js';
@@ -8,6 +9,7 @@ import {
   PostalItemSchema,
   type PostalItem,
 } from '../../database/schemas/postal-item.schema.js';
+import { PostalItemEventSchema } from '../../database/schemas/postal-item-event.schema.js';
 import { AppError } from '../../lib/app-error.js';
 import { scheduleDates } from './schedule-dates.js';
 
@@ -43,6 +45,7 @@ export class ContractorAssignmentService {
     const candidate = await manager
       .getRepository(ContractorFlightSchema)
       .createQueryBuilder('flight')
+      .setLock('pessimistic_write')
       .innerJoin(
         'contractors',
         'contractor',
@@ -100,6 +103,9 @@ export class ContractorAssignmentService {
       candidate.pricePerKg,
       candidate.pricePer100Km,
     );
+    if (item.contractorId && item.contractorId !== candidate.contractorId) {
+      await this.notifyPreviousContractor(manager, item, candidate.id);
+    }
     const update = {
       contractorId: candidate.contractorId,
       contractorFlightId: candidate.id,
@@ -159,6 +165,96 @@ export class ContractorAssignmentService {
     return { ...item, ...update };
   }
 
+  async reassignExistingPostalItem(
+    manager: EntityManager,
+    item: PostalItem,
+    preserveClientCost: boolean,
+    preserveCarrierAcceptance: boolean,
+  ): Promise<{ item: PostalItem; assigned: boolean }> {
+    try {
+      return {
+        item: await this.assignNewPostalItem(
+          manager,
+          item,
+          preserveClientCost,
+          preserveCarrierAcceptance,
+        ),
+        assigned: true,
+      };
+    } catch (error) {
+      if (
+        !(error instanceof AppError) ||
+        error.code !== 'NO_SUITABLE_CARRIER_FLIGHT'
+      ) {
+        throw error;
+      }
+      const update = {
+        contractorId: null,
+        contractorFlightId: null,
+        carrierStatus: null,
+        carrierReward: null,
+        clientShippingCost: preserveClientCost ? item.clientShippingCost : null,
+        estimatedDeliveryAt: null,
+        carrierAcceptedAt: null,
+        updatedAt: new Date(),
+      };
+      if (item.contractorId) {
+        await this.notifyPreviousContractor(manager, item, null);
+      }
+      await manager
+        .getRepository(PostalItemSchema)
+        .update({ id: item.id }, update);
+      await manager.getRepository(NotificationSchema).save({
+        recipientUserId: item.senderId,
+        type: 'carrier_assignment_unavailable',
+        title: 'Carrier assignment unavailable',
+        message: `No replacement flight is currently available for ${item.trackingNumber}`,
+        payload: {
+          postalItemId: item.id,
+          trackingNumber: item.trackingNumber,
+        },
+        readAt: null,
+      });
+      return { item: { ...item, ...update }, assigned: false };
+    }
+  }
+
+  async reassignMissedPostalItems(
+    manager: EntityManager,
+    contractorId?: string,
+  ): Promise<number> {
+    await this.ensureUpcomingFlights(manager);
+    const query = manager
+      .getRepository(PostalItemSchema)
+      .createQueryBuilder('item')
+      .innerJoin(
+        'contractor_flights',
+        'flight',
+        'flight.id = item.contractor_flight_id',
+      )
+      .where('item.carrierStatus = :status', {
+        status: 'awaiting_handover',
+      })
+      .andWhere('flight.status = :flightStatus', {
+        flightStatus: 'scheduled',
+      })
+      .andWhere('flight.departureAt <= :now', { now: new Date() });
+    if (contractorId) {
+      query.andWhere('item.contractorId = :contractorId', { contractorId });
+    }
+    const items = await query.getMany();
+    for (const item of items) {
+      await this.reassignExistingPostalItem(
+        manager,
+        item,
+        item.currentStatusCode !== 'created',
+        false,
+      );
+    }
+    await this.advanceDueFlights(manager, contractorId);
+    return items.length;
+  }
+
   async ensureUpcomingFlights(
     manager: EntityManager,
     contractorId?: string,
@@ -211,6 +307,146 @@ export class ContractorAssignmentService {
           })
           .orIgnore()
           .execute();
+      }
+    }
+  }
+
+  private async notifyPreviousContractor(
+    manager: EntityManager,
+    item: PostalItem,
+    replacementFlightId: string | null,
+  ): Promise<void> {
+    const previous = await manager
+      .getRepository(ContractorSchema)
+      .createQueryBuilder('contractor')
+      .select('contractor.userId', 'userId')
+      .where('contractor.id = :contractorId', {
+        contractorId: item.contractorId,
+      })
+      .getRawOne<{ userId: string }>();
+    if (!previous) return;
+    await manager.getRepository(NotificationSchema).save({
+      recipientUserId: previous.userId,
+      type: 'postal_item_removed_from_flight',
+      title: 'Postal item removed from flight',
+      message: `Postal item ${item.trackingNumber} is no longer assigned to its previous flight`,
+      payload: {
+        postalItemId: item.id,
+        previousFlightId: item.contractorFlightId,
+        replacementFlightId,
+        trackingNumber: item.trackingNumber,
+      },
+      readAt: null,
+    });
+  }
+
+  private async advanceDueFlights(
+    manager: EntityManager,
+    contractorId?: string,
+  ): Promise<void> {
+    const now = new Date();
+    const departures = manager
+      .getRepository(ContractorFlightSchema)
+      .createQueryBuilder('flight')
+      .setLock('pessimistic_write')
+      .where('flight.status = :status', { status: 'scheduled' })
+      .andWhere('flight.departureAt <= :now', { now });
+    if (contractorId) {
+      departures.andWhere('flight.contractorId = :contractorId', {
+        contractorId,
+      });
+    }
+    for (const flight of await departures.getMany()) {
+      await manager
+        .getRepository(ContractorFlightSchema)
+        .update({ id: flight.id }, { status: 'in_transit', updatedAt: now });
+      const acceptedItems = await manager
+        .getRepository(PostalItemSchema)
+        .findBy({
+          contractorFlightId: flight.id,
+          carrierStatus: 'accepted',
+        });
+      for (const item of acceptedItems) {
+        await manager.getRepository(PostalItemSchema).update(
+          { id: item.id },
+          {
+            carrierStatus: 'in_transit',
+            currentStatusCode: 'in_transit',
+            updatedAt: now,
+          },
+        );
+        await manager.getRepository(PostalItemEventSchema).save({
+          postalItemId: item.id,
+          statusCode: 'in_transit',
+          officeId: item.currentOfficeId,
+          actorUserId: null,
+          comment: `Carrier flight ${flight.flightNumber} departed automatically`,
+        });
+        await manager.getRepository(NotificationSchema).save({
+          recipientUserId: item.senderId,
+          type: 'postal_item_in_transit',
+          title: 'Postal item is in transit',
+          message: `Postal item ${item.trackingNumber} departed on flight ${flight.flightNumber}`,
+          payload: {
+            postalItemId: item.id,
+            flightId: flight.id,
+            trackingNumber: item.trackingNumber,
+          },
+          readAt: null,
+        });
+      }
+    }
+
+    const arrivals = manager
+      .getRepository(ContractorFlightSchema)
+      .createQueryBuilder('flight')
+      .setLock('pessimistic_write')
+      .where('flight.status = :status', { status: 'in_transit' })
+      .andWhere('flight.arrivalAt <= :now', { now });
+    if (contractorId) {
+      arrivals.andWhere('flight.contractorId = :contractorId', {
+        contractorId,
+      });
+    }
+    for (const flight of await arrivals.getMany()) {
+      await manager
+        .getRepository(ContractorFlightSchema)
+        .update({ id: flight.id }, { status: 'completed', updatedAt: now });
+      const transportedItems = await manager
+        .getRepository(PostalItemSchema)
+        .findBy({
+          contractorFlightId: flight.id,
+          carrierStatus: 'in_transit',
+        });
+      for (const item of transportedItems) {
+        await manager.getRepository(PostalItemSchema).update(
+          { id: item.id },
+          {
+            carrierStatus: 'delivered',
+            currentStatusCode: 'ready_for_pickup',
+            currentOfficeId: item.destinationOfficeId,
+            updatedAt: now,
+          },
+        );
+        await manager.getRepository(PostalItemEventSchema).save({
+          postalItemId: item.id,
+          statusCode: 'ready_for_pickup',
+          officeId: item.destinationOfficeId,
+          actorUserId: null,
+          comment: `Carrier flight ${flight.flightNumber} arrived automatically`,
+        });
+        await manager.getRepository(NotificationSchema).save({
+          recipientUserId: item.senderId,
+          type: 'postal_item_delivered_by_carrier',
+          title: 'Postal item arrived',
+          message: `Postal item ${item.trackingNumber} arrived at its destination office`,
+          payload: {
+            postalItemId: item.id,
+            flightId: flight.id,
+            trackingNumber: item.trackingNumber,
+          },
+          readAt: null,
+        });
       }
     }
   }

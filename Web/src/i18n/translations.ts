@@ -72,6 +72,8 @@ export const russianTranslations: Record<string, string> = {
   "Signed in as": "Выполнен вход",
   Client: "Клиент",
   Operator: "Оператор",
+  "Warehouse operator": "Оператор склада",
+  "Regular operator": "Обычный оператор",
   "Support specialist": "Специалист поддержки",
   Administrator: "Администратор",
   Verified: "Подтверждено",
@@ -221,6 +223,10 @@ export const russianTranslations: Record<string, string> = {
   "Post office management": "Управление почтовыми отделениями",
   "Create locations and keep postal indexes, addresses, and contact numbers current.":
     "Создавайте отделения и поддерживайте индексы, адреса и телефоны в актуальном состоянии.",
+  Warehouse: "Склад",
+  "Also functions as a warehouse": "Также выполняет функцию склада",
+  "Warehouse operators can be assigned here.":
+    "К этому отделению можно назначать операторов склада.",
   Refresh: "Обновить",
   "Postal index": "Почтовый индекс",
   "Address contains": "Адрес содержит",
@@ -275,6 +281,9 @@ export const russianTranslations: Record<string, string> = {
   "Operator management": "Управление операторами",
   "Create operator accounts, maintain their details, and control post-office assignments.":
     "Создавайте аккаунты операторов, обновляйте их данные и управляйте назначением отделений.",
+  "Create regular and warehouse operator accounts and control their assignments.":
+    "Создавайте аккаунты обычных операторов и операторов склада и управляйте их назначениями.",
+  "Operator type": "Тип оператора",
   "New employee account": "Новый аккаунт сотрудника",
   "Add an operator": "Добавить оператора",
   "Admin-created operator emails are trusted immediately. Share the temporary password securely.":
@@ -324,6 +333,11 @@ export const russianTranslations: Record<string, string> = {
   "{filename} is ready.": "Файл {filename} готов.",
   "New item": "Новое отправление",
   "Create a postal item": "Создать почтовое отправление",
+  "Register for a client": "Регистрация для клиента",
+  "Register an item for an existing verified client. The assigned office is used as the origin.":
+    "Зарегистрируйте отправление для существующего подтверждённого клиента. Назначенное отделение используется как пункт отправления.",
+  "Sender and item": "Отправитель и отправление",
+  "Sender email": "Электронная почта отправителя",
   "Enter recipient, route, item, and payment details.":
     "Введите данные получателя, маршрута, отправления и оплаты.",
   "Add your full name in": "Добавьте полное имя в",
@@ -455,7 +469,15 @@ export const russianTranslations: Record<string, string> = {
   "You do not have permission to access this resource":
     "У вас нет доступа к этому ресурсу",
   "Postal item not found": "Почтовое отправление не найдено",
+  "A verified client with a completed profile was not found":
+    "Подтверждённый клиент с заполненным профилем не найден",
+  "Origin and destination post offices must be different":
+    "Отделения отправления и назначения должны отличаться",
   "Post office not found": "Почтовое отделение не найдено",
+  "Warehouse operators can only be assigned to warehouse-enabled post offices":
+    "Оператора склада можно назначить только в отделение, выполняющее функцию склада",
+  "Cannot remove warehouse status while warehouse operators are assigned":
+    "Нельзя убрать функцию склада, пока к отделению назначены операторы склада",
   "Operator not found": "Оператор не найден",
   "User not found": "Пользователь не найден",
   "Complete your full name before creating a postal item":
@@ -475,6 +497,8 @@ export const russianTranslations: Record<string, string> = {
   "Register a contractor": "Регистрация контрагента",
   "Submit your organization, tariffs, and regular transport schedule for review. Routes will be taken from the XLSX schedule.":
     "Отправьте данные организации, тарифы и регулярное расписание на рассмотрение. Маршруты будут взяты из XLSX-файла.",
+  "Submit your organization, routes, tariffs, and regular transport schedule for review. Declared routes must match the XLSX schedule.":
+    "Отправьте данные организации, маршруты, тарифы и регулярное расписание на рассмотрение. Заявленные маршруты должны совпадать с расписанием XLSX.",
   Organization: "Организация",
   "Organization name": "Название организации",
   "Registration number": "Регистрационный номер",
@@ -483,6 +507,15 @@ export const russianTranslations: Record<string, string> = {
   "Price per kilogram": "Стоимость за килограмм",
   "Price per 100 km": "Стоимость за 100 км",
   "Transport routes": "Маршруты перевозок",
+  "Declared routes must match the routes in the XLSX schedule.":
+    "Заявленные маршруты должны совпадать с маршрутами в расписании XLSX.",
+  "Origin city": "Город отправления",
+  "Destination city": "Город назначения",
+  "Add route": "Добавить маршрут",
+  "Enter different origin and destination cities for every route.":
+    "Для каждого маршрута укажите разные города отправления и назначения.",
+  "Declared routes must match the routes in the schedule":
+    "Заявленные маршруты должны совпадать с маршрутами в расписании",
   Remove: "Удалить",
   "Regular schedule": "Регулярное расписание",
   "XLSX schedule": "Расписание XLSX",
@@ -512,6 +545,7 @@ export const russianTranslations: Record<string, string> = {
   "Review planned, accepted, in-transit, and completed transport assignments.":
     "Просматривайте запланированные, принятые, перевозимые и завершённые назначения.",
   "Carrier status": "Статус перевозки",
+  "Postal status": "Статус отправления",
   Trip: "Рейс",
   "All trips": "Все рейсы",
   "Awaiting handover": "Ожидает передачи",
@@ -523,6 +557,7 @@ export const russianTranslations: Record<string, string> = {
   Reward: "Вознаграждение",
   Departure: "Отправление",
   Arrival: "Прибытие",
+  "Arrival month": "Месяц прибытия",
   "Transport schedule": "Транспортное расписание",
   "Manage upcoming trips and monitor accepted cargo capacity.":
     "Управляйте предстоящими рейсами и контролируйте занятую грузоподъёмность.",
@@ -595,6 +630,10 @@ export const russianTranslations: Record<string, string> = {
   "Hand over to carrier": "Передать перевозчику",
   "Parcel handed to the assigned carrier.":
     "Посылка передана назначенному перевозчику.",
+  "The previous trip was unavailable. The parcel was reassigned to the next suitable trip.":
+    "Предыдущий рейс недоступен. Посылка переназначена на следующий подходящий рейс.",
+  "The previous trip was unavailable and no replacement trip was found.":
+    "Предыдущий рейс недоступен, а подходящий рейс для замены не найден.",
   Notifications: "Уведомления",
   Updates: "Обновления",
   "You are all caught up.": "Новых уведомлений нет.",
@@ -633,6 +672,15 @@ export const russianTranslations: Record<string, string> = {
   "Postal item {trackingNumber} was assigned to a trip":
     "Почтовое отправление {trackingNumber} назначено на рейс",
   "Postal item handed over": "Почтовое отправление передано",
+  "Postal item removed from trip": "Почтовое отправление снято с рейса",
+  "Postal item {trackingNumber} is no longer assigned to its previous trip":
+    "Почтовое отправление {trackingNumber} больше не назначено на предыдущий рейс",
+  "Postal item is in transit": "Почтовое отправление в пути",
+  "Postal item {trackingNumber} departed on its assigned trip":
+    "Почтовое отправление {trackingNumber} отправилось назначенным рейсом",
+  "Postal item arrived": "Почтовое отправление прибыло",
+  "Postal item {trackingNumber} arrived at its destination office":
+    "Почтовое отправление {trackingNumber} прибыло в отделение назначения",
   "Postal item {trackingNumber} was handed over for trip {flightNumber}":
     "Почтовое отправление {trackingNumber} передано для рейса {flightNumber}",
   City: "Город",

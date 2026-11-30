@@ -7,6 +7,7 @@ import { AppError } from '../../lib/app-error.js';
 import { asyncHandler } from '../../lib/async-handler.js';
 import { parseBody, parseQuery } from '../../lib/validation.js';
 import { createAuthenticationMiddleware } from '../../middleware/authenticate.js';
+import { ContractorAssignmentService } from '../contractors/assignment.service.js';
 
 const querySchema = z.object({
   unreadOnly: z.coerce.boolean().default(false),
@@ -20,11 +21,15 @@ export function createNotificationsRouter(
   environment: Environment,
 ) {
   const router = Router();
+  const assignments = new ContractorAssignmentService();
   router.use(createAuthenticationMiddleware(dataSource, environment));
   router.get(
     '/',
     asyncHandler(async (request, response) => {
       const user = requireUser(request.user);
+      await dataSource.transaction((manager) =>
+        assignments.reassignMissedPostalItems(manager),
+      );
       const filters = parseQuery(querySchema, request.query);
       const query = dataSource
         .getRepository(NotificationSchema)

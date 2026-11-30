@@ -6,6 +6,7 @@ export interface PostOffice {
   address: string;
   city: string | null;
   phone: string | null;
+  isWarehouse: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +39,11 @@ export const PostOfficeSchema = new EntitySchema<PostOffice>({
       type: 'varchar',
       length: 32,
       nullable: true,
+    },
+    isWarehouse: {
+      name: 'is_warehouse',
+      type: 'boolean',
+      default: false,
     },
     createdAt: {
       name: 'created_at',

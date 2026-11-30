@@ -125,12 +125,23 @@ export function OperatorItemDialog({
     setActionError("");
     setMessage("");
     try {
-      const updated = await request<OperatorPostalItemDetail>(
-        `/operator/postal-items/${item.id}/carrier-handoff`,
-        { method: "POST" },
-      );
+      const updated = await request<
+        OperatorPostalItemDetail & {
+          action: "handed_off" | "reassigned" | "unassigned";
+        }
+      >(`/operator/postal-items/${item.id}/carrier-handoff`, {
+        method: "POST",
+      });
       onUpdated(updated);
-      setMessage(t("Parcel handed to the assigned carrier."));
+      setMessage(
+        t(
+          updated.action === "handed_off"
+            ? "Parcel handed to the assigned carrier."
+            : updated.action === "reassigned"
+              ? "The previous trip was unavailable. The parcel was reassigned to the next suitable trip."
+              : "The previous trip was unavailable and no replacement trip was found.",
+        ),
+      );
     } catch (caught) {
       setActionError(t(getErrorMessage(caught)));
     } finally {

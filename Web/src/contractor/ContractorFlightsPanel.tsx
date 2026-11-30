@@ -254,6 +254,10 @@ export function ContractorFlightsPanel({
                   <dd>{formatDateTime(flight.arrivalAt, language)}</dd>
                 </div>
                 <div>
+                  <dt>{t("Arrival month")}</dt>
+                  <dd>{flight.arrivalMonth}</dd>
+                </div>
+                <div>
                   <dt>{t("Distance")}</dt>
                   <dd>{flight.distanceKm} km</dd>
                 </div>

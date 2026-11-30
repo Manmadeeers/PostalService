@@ -20,6 +20,7 @@ export type OperatorTargetStatus = Extract<
 
 export interface OperatorOffice extends PostalItemOffice {
   phone: string | null;
+  isWarehouse: boolean;
 }
 
 export interface OperatorDashboard {
@@ -28,7 +29,7 @@ export interface OperatorDashboard {
     email: string;
     fullName: string | null;
     phone: string | null;
-    role: "operator";
+    role: "operator" | "warehouse_operator";
   };
   office: OperatorOffice;
   summary: {

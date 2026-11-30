@@ -87,6 +87,14 @@ export interface ContractorFlight {
   status: FlightStatus;
 }
 
+export interface ContractorFlightOption {
+  id: string;
+  flightNumber: string;
+  originCity: string;
+  destinationCity: string;
+  departureAt: string;
+}
+
 export interface ContractorParcel {
   id: string;
   trackingNumber: string;

@@ -50,12 +50,13 @@ function ProtectedPostalItems() {
 
 function ProtectedOperator() {
   const { user, isReady } = useAuth();
+  const isOperator =
+    user?.role === "operator" || user?.role === "warehouse_operator";
   useEffect(() => {
     if (isReady && !user) navigate("/login", { replace: true });
-    else if (isReady && user?.role !== "operator")
-      navigate("/account", { replace: true });
-  }, [isReady, user]);
-  if (!isReady || !user || user.role !== "operator") return <LoadingScreen />;
+    else if (isReady && !isOperator) navigate("/account", { replace: true });
+  }, [isOperator, isReady, user]);
+  if (!isReady || !user || !isOperator) return <LoadingScreen />;
   return <OperatorDashboardPage />;
 }
 

@@ -14,7 +14,12 @@ export interface User {
 }
 
 export type UserRole =
-  "client" | "operator" | "support" | "admin" | "contractor";
+  | "client"
+  | "operator"
+  | "warehouse_operator"
+  | "support"
+  | "admin"
+  | "contractor";
 
 export interface DownloadedFile {
   blob: Blob;
