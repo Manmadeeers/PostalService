@@ -16,6 +16,7 @@ export interface ScheduleRow {
   destinationCity: string;
   arrivalDay: number;
   arrivalTime: string;
+  arrivalInCurrentMonth: boolean;
   distanceKm: number;
   maxWeightGrams: number;
 }
@@ -227,6 +228,10 @@ export const RegularFlightTemplateSchema =
       },
       arrivalDay: { name: 'arrival_day', type: 'smallint' },
       arrivalTime: { name: 'arrival_time', type: 'time' },
+      arrivalInCurrentMonth: {
+        name: 'arrival_in_current_month',
+        type: 'boolean',
+      },
       distanceKm: { name: 'distance_km', type: 'integer' },
       maxWeightGrams: { name: 'max_weight_grams', type: 'integer' },
       createdAt: { name: 'created_at', type: 'timestamptz', createDate: true },

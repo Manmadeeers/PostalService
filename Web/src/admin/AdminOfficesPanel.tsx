@@ -14,11 +14,12 @@ interface OfficeValues {
   phone: string;
 }
 
-const EMPTY_OFFICE: OfficeValues = {
+type CreateOfficeValues = Omit<OfficeValues, "phone">;
+
+const EMPTY_NEW_OFFICE: CreateOfficeValues = {
   postIndex: "",
   city: "",
   address: "",
-  phone: "",
 };
 
 export function AdminOfficesPanel({
@@ -29,7 +30,7 @@ export function AdminOfficesPanel({
   const { language, t } = useI18n();
   const [offices, setOffices] = useState<PostOffice[]>([]);
   const [edits, setEdits] = useState<Record<string, OfficeValues>>({});
-  const [draft, setDraft] = useState<OfficeValues>(EMPTY_OFFICE);
+  const [draft, setDraft] = useState<CreateOfficeValues>(EMPTY_NEW_OFFICE);
   const [postIndex, setPostIndex] = useState("");
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
@@ -102,10 +103,9 @@ export function AdminOfficesPanel({
           postIndex: draft.postIndex,
           city: draft.city.trim() || null,
           address: draft.address,
-          phone: draft.phone.trim() || null,
         }),
       });
-      setDraft(EMPTY_OFFICE);
+      setDraft(EMPTY_NEW_OFFICE);
       setMessage(t("Post office created."));
       await load();
     } catch (caught) {
@@ -261,16 +261,6 @@ export function AdminOfficesPanel({
               setDraft((current) => ({ ...current, city: event.target.value }))
             }
             required
-          />
-          <FormField
-            label="Phone number"
-            type="tel"
-            value={draft.phone}
-            maxLength={32}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, phone: event.target.value }))
-            }
-            placeholder="Optional"
           />
           <TextAreaField
             className="admin-create-address"

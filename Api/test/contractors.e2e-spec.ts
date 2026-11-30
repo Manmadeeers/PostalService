@@ -139,10 +139,6 @@ describe('contractor workflow', () => {
       .field('password', password)
       .field('pricePerKg', '2.50')
       .field('pricePer100Km', '5.00')
-      .field(
-        'routes',
-        JSON.stringify([{ originCity: 'Минск', destinationCity: 'Лондон' }]),
-      )
       .attach('schedule', schedule, {
         filename: 'schedule.xlsx',
         contentType:
@@ -150,6 +146,9 @@ describe('contractor workflow', () => {
       })
       .expect(201);
     applicationId = submitted.body.application.id as string;
+    expect(submitted.body.application.routes).toEqual([
+      { originCity: 'Минск', destinationCity: 'Лондон' },
+    ]);
 
     const adminToken = await login(app, emails.admin, password);
     const approved = await request(app)

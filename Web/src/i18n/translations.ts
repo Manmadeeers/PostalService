@@ -46,6 +46,8 @@ export const russianTranslations: Record<string, string> = {
   "Passwords do not match.": "Пароли не совпадают.",
   "Phone number": "Номер телефона",
   "Delivery address": "Адрес доставки",
+  "Your address": "Ваш адрес",
+  "Recipient address": "Адрес получателя",
   "Street, building, apartment, city and postal code":
     "Улица, дом, квартира, город и почтовый индекс",
   "Phone and address are optional and editable from your profile.":
@@ -471,8 +473,8 @@ export const russianTranslations: Record<string, string> = {
   "Register your transport organization, publish a recurring schedule, and receive parcel assignments.":
     "Зарегистрируйте транспортную организацию, опубликуйте регулярное расписание и получайте назначения посылок.",
   "Register a contractor": "Регистрация контрагента",
-  "Submit your organization, routes, tariffs, and regular transport schedule for review.":
-    "Отправьте данные организации, маршруты, тарифы и регулярное расписание на рассмотрение.",
+  "Submit your organization, tariffs, and regular transport schedule for review. Routes will be taken from the XLSX schedule.":
+    "Отправьте данные организации, тарифы и регулярное расписание на рассмотрение. Маршруты будут взяты из XLSX-файла.",
   Organization: "Организация",
   "Organization name": "Название организации",
   "Registration number": "Регистрационный номер",
@@ -481,13 +483,10 @@ export const russianTranslations: Record<string, string> = {
   "Price per kilogram": "Стоимость за килограмм",
   "Price per 100 km": "Стоимость за 100 км",
   "Transport routes": "Маршруты перевозок",
-  "Origin city": "Город отправления",
-  "Destination city": "Город прибытия",
   Remove: "Удалить",
-  "Add route": "Добавить маршрут",
   "Regular schedule": "Регулярное расписание",
   "XLSX schedule": "Расписание XLSX",
-  "Download the template, add your recurring flights, and attach the completed file.":
+  "Download the template, add your recurring trips, and attach the completed file.":
     "Скачайте шаблон, добавьте регулярные рейсы и прикрепите заполненный файл.",
   "Download template": "Скачать шаблон",
   "Schedule file": "Файл расписания",
@@ -496,27 +495,25 @@ export const russianTranslations: Record<string, string> = {
   "Already approved?": "Заявка уже одобрена?",
   "Attach a completed XLSX schedule.":
     "Прикрепите заполненное расписание XLSX.",
-  "Complete every route or remove empty rows.":
-    "Заполните каждый маршрут или удалите пустые строки.",
   "Application received": "Заявка получена",
   "Registration is under review": "Регистрация на рассмотрении",
-  "An administrator will review your organization, routes, tariffs, and schedule. You can sign in after approval.":
-    "Администратор проверит организацию, маршруты, тарифы и расписание. После одобрения вы сможете войти.",
+  "An administrator will review your organization, tariffs, and schedule. You can sign in after approval.":
+    "Администратор проверит организацию, тарифы и расписание. После одобрения вы сможете войти.",
   "Application number": "Номер заявки",
   "Carrier operations": "Перевозки",
-  "Manage assigned parcels, regular flights, and approved tariffs.":
+  "Manage assigned parcels, regular trips, and approved tariffs.":
     "Управляйте назначенными посылками, регулярными рейсами и согласованными тарифами.",
   "Contractor sections": "Разделы контрагента",
   Parcels: "Посылки",
-  Flights: "Рейсы",
+  Trips: "Рейсы",
   Profile: "Профиль",
   "Carrier assignments": "Назначения перевозчику",
   "Assigned parcels": "Назначенные посылки",
   "Review planned, accepted, in-transit, and completed transport assignments.":
     "Просматривайте запланированные, принятые, перевозимые и завершённые назначения.",
   "Carrier status": "Статус перевозки",
-  Flight: "Рейс",
-  "All flights": "Все рейсы",
+  Trip: "Рейс",
+  "All trips": "Все рейсы",
   "Awaiting handover": "Ожидает передачи",
   "Accepted by carrier": "Принято перевозчиком",
   Delivered: "Доставлено",
@@ -527,16 +524,16 @@ export const russianTranslations: Record<string, string> = {
   Departure: "Отправление",
   Arrival: "Прибытие",
   "Transport schedule": "Транспортное расписание",
-  "Manage upcoming flights and monitor accepted cargo capacity.":
+  "Manage upcoming trips and monitor accepted cargo capacity.":
     "Управляйте предстоящими рейсами и контролируйте занятую грузоподъёмность.",
-  "Flight status": "Статус рейса",
+  "Trip status": "Статус рейса",
   Scheduled: "Запланирован",
   Completed: "Завершён",
   "Replace regular schedule": "Заменить регулярное расписание",
   Template: "Шаблон",
   "Upload schedule": "Загрузить расписание",
-  "No flights found": "Рейсы не найдены",
-  "No flights match the selected status.": "Нет рейсов с выбранным статусом.",
+  "No trips found": "Рейсы не найдены",
+  "No trips match the selected status.": "Нет рейсов с выбранным статусом.",
   Distance: "Расстояние",
   "Accepted cargo": "Принятый груз",
   "Free: {weight}": "Свободно: {weight}",
@@ -544,15 +541,15 @@ export const russianTranslations: Record<string, string> = {
   "Distance, km": "Расстояние, км",
   "Maximum weight, kg": "Максимальный вес, кг",
   Edit: "Изменить",
-  "Start flight": "Начать рейс",
-  "Complete flight": "Завершить рейс",
-  "Cancel flight {number} and reassign its parcels?":
+  "Start trip": "Начать рейс",
+  "Complete trip": "Завершить рейс",
+  "Cancel trip {number} and reassign its parcels?":
     "Отменить рейс {number} и переназначить его посылки?",
   "Select an XLSX schedule file.": "Выберите файл расписания XLSX.",
-  "Flight updated.": "Рейс обновлён.",
-  "Flight started.": "Рейс начат.",
-  "Flight completed.": "Рейс завершён.",
-  "Flight cancelled and parcels reassigned.":
+  "Trip updated.": "Рейс обновлён.",
+  "Trip started.": "Рейс начат.",
+  "Trip completed.": "Рейс завершён.",
+  "Trip cancelled and parcels reassigned.":
     "Рейс отменён, посылки переназначены.",
   "Schedule replaced and affected parcels reassigned.":
     "Расписание заменено, затронутые посылки переназначены.",
@@ -583,8 +580,8 @@ export const russianTranslations: Record<string, string> = {
   rejected: "Отклонено",
   "No contractor applications found.": "Заявки контрагентов не найдены.",
   "No tariff requests found.": "Заявки на изменение тарифов не найдены.",
-  Routes: "Маршруты",
-  "Schedule rows": "Строки расписания",
+  "current month": "текущий месяц",
+  "next month": "следующий месяц",
   "Download schedule": "Скачать расписание",
   Approve: "Одобрить",
   Reject: "Отклонить",
@@ -601,6 +598,43 @@ export const russianTranslations: Record<string, string> = {
   Notifications: "Уведомления",
   Updates: "Обновления",
   "You are all caught up.": "Новых уведомлений нет.",
+  "New contractor application": "Новая заявка контрагента",
+  "{organizationName} submitted an application":
+    "{organizationName} подала заявку",
+  "Application approved": "Заявка одобрена",
+  "Your contractor account is ready": "Ваш аккаунт контрагента готов",
+  "Tariff change requested": "Запрошено изменение тарифов",
+  "{organizationName} proposed new tariffs":
+    "{organizationName} предложила новые тарифы",
+  "Tariff change approved": "Изменение тарифов одобрено",
+  "Tariff change rejected": "Изменение тарифов отклонено",
+  "Your tariff change was approved": "Ваше изменение тарифов одобрено",
+  "Your tariff change was rejected": "Ваше изменение тарифов отклонено",
+  "Delivery date changed": "Дата доставки изменена",
+  "Delivery schedule changed": "Расписание доставки изменено",
+  "Postal item {trackingNumber} was moved to another trip":
+    "Почтовое отправление {trackingNumber} переназначено на другой рейс",
+  "The schedule changed for postal item {trackingNumber}":
+    "Расписание для почтового отправления {trackingNumber} изменено",
+  "Trip changed": "Рейс изменён",
+  "{organizationName} changed trip {flightNumber}":
+    "{organizationName} изменила рейс {flightNumber}",
+  "Trip cancelled": "Рейс отменён",
+  "{organizationName} cancelled trip {flightNumber}":
+    "{organizationName} отменила рейс {flightNumber}",
+  "Schedule replaced": "Расписание заменено",
+  "{organizationName} uploaded a new schedule":
+    "{organizationName} загрузила новое расписание",
+  "Carrier assignment unavailable": "Невозможно назначить перевозчика",
+  "No replacement trip is currently available for {trackingNumber}":
+    "Для отправления {trackingNumber} сейчас нет подходящего рейса на замену",
+  "Postal item assigned": "Почтовое отправление назначено",
+  "Postal item reassigned": "Почтовое отправление переназначено",
+  "Postal item {trackingNumber} was assigned to a trip":
+    "Почтовое отправление {trackingNumber} назначено на рейс",
+  "Postal item handed over": "Почтовое отправление передано",
+  "Postal item {trackingNumber} was handed over for trip {flightNumber}":
+    "Почтовое отправление {trackingNumber} передано для рейса {flightNumber}",
   City: "Город",
   Minsk: "Минск",
   "Internal server error": "Внутренняя ошибка сервера",

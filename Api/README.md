@@ -158,10 +158,12 @@ themselves and preserves the final administrator account.
 Contractor registration uses `multipart/form-data`. The `schedule` part must be
 an `.xlsx` file no larger than 5 MiB; the other parts are
 `organizationName`, `registrationNumber`, `contactPerson`, `email`, `phone`,
-`password`, `pricePerKg`, `pricePer100Km`, and a JSON `routes` array. Schedule
-validation is all-or-nothing. Each row must match a declared route. The supplied
-password is hashed immediately and only becomes an active account after an
-administrator approves the application.
+`password`, `pricePerKg`, and `pricePer100Km`. Schedule validation is
+all-or-nothing. The application routes are derived from the unique origin and
+destination city pairs in the schedule. The `arrivalInCurrentMonth` schedule
+column explicitly controls whether arrival uses the departure month or the next
+month. The supplied password is hashed immediately and only becomes an active
+account after an administrator approves the application.
 
 Post offices now have an optional `city` field for migration compatibility.
 Carrier selection runs when both offices have cities. In that case, creating an

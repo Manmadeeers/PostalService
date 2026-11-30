@@ -114,11 +114,11 @@ export function ContractorParcelsPanel({
           ))}
         </SelectField>
         <SelectField
-          label="Flight"
+          label="Trip"
           value={draftFlight}
           onChange={(event) => setDraftFlight(event.target.value)}
         >
-          <option value="">{t("All flights")}</option>
+          <option value="">{t("All trips")}</option>
           {flights.map((flight) => (
             <option value={flight.id} key={flight.id}>
               {flight.flightNumber} · {flight.originCity} →{" "}

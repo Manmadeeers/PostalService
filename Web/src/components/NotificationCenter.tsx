@@ -4,6 +4,7 @@ import type { NotificationItem } from "../contractor/types";
 import { useI18n } from "../i18n/I18nContext";
 import { getErrorMessage } from "../lib/api";
 import { BellIcon } from "./Icons";
+import { notificationText } from "./notificationText";
 
 export function NotificationCenter() {
   const { authRequest } = useAuth();
@@ -65,22 +66,25 @@ export function NotificationCenter() {
             <p className="notification-empty">{t("You are all caught up.")}</p>
           )}
           <div className="notification-list">
-            {items.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                onClick={() => void markRead(item.id)}
-              >
-                <strong>{t(item.title)}</strong>
-                <span>{t(item.message)}</span>
-                <time>
-                  {new Intl.DateTimeFormat(
-                    language === "ru" ? "ru-RU" : "en-GB",
-                    { dateStyle: "medium", timeStyle: "short" },
-                  ).format(new Date(item.createdAt))}
-                </time>
-              </button>
-            ))}
+            {items.map((item) => {
+              const text = notificationText(item, t);
+              return (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => void markRead(item.id)}
+                >
+                  <strong>{text.title}</strong>
+                  <span>{text.message}</span>
+                  <time>
+                    {new Intl.DateTimeFormat(
+                      language === "ru" ? "ru-RU" : "en-GB",
+                      { dateStyle: "medium", timeStyle: "short" },
+                    ).format(new Date(item.createdAt))}
+                  </time>
+                </button>
+              );
+            })}
           </div>
         </section>
       )}

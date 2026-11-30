@@ -9,6 +9,7 @@ import {
   type PostalItem,
 } from '../../database/schemas/postal-item.schema.js';
 import { AppError } from '../../lib/app-error.js';
+import { scheduleDates } from './schedule-dates.js';
 
 interface FlightCandidateRow {
   id: string;
@@ -132,7 +133,11 @@ export class ContractorAssignmentService {
         ? 'Postal item reassigned'
         : 'Postal item assigned',
       message: `Postal item ${item.trackingNumber} was assigned to flight`,
-      payload: { postalItemId: item.id, flightId: candidate.id },
+      payload: {
+        postalItemId: item.id,
+        flightId: candidate.id,
+        trackingNumber: item.trackingNumber,
+      },
       readAt: null,
     });
     if (item.contractorFlightId) {
@@ -144,6 +149,8 @@ export class ContractorAssignmentService {
         payload: {
           postalItemId: item.id,
           flightId: candidate.id,
+          trackingNumber: item.trackingNumber,
+          changeKind: 'flight_reassigned',
           estimatedDeliveryAt: new Date(candidate.arrivalAt).toISOString(),
         },
         readAt: null,
@@ -172,13 +179,18 @@ export class ContractorAssignmentService {
       departureTime: string;
       arrivalDay: number;
       arrivalTime: string;
+      arrivalInCurrentMonth: boolean;
       distanceKm: number;
       maxWeightGrams: number;
     }>;
     const now = new Date();
     for (const template of templates) {
       for (let offset = 0; offset < 3; offset += 1) {
-        const dates = recurringDates(template, now, offset);
+        const dates = scheduleDates(
+          template,
+          now.getUTCFullYear(),
+          now.getUTCMonth() + offset,
+        );
         if (!dates || dates.departureAt <= now) continue;
         await manager
           .createQueryBuilder()
@@ -214,48 +226,4 @@ export function calculateReward(
     (weightGrams / 1000) * Number(pricePerKg) +
     (distanceKm / 100) * Number(pricePer100Km);
   return amount.toFixed(2);
-}
-
-function recurringDates(
-  template: {
-    departureDay: number;
-    departureTime: string;
-    arrivalDay: number;
-    arrivalTime: string;
-  },
-  now: Date,
-  offset: number,
-) {
-  const month = now.getUTCMonth() + offset;
-  const departureAt = recurringDate(
-    now.getUTCFullYear(),
-    month,
-    template.departureDay,
-    template.departureTime,
-  );
-  if (!departureAt) return null;
-  const arrivalMonth =
-    template.arrivalDay < template.departureDay ||
-    (template.arrivalDay === template.departureDay &&
-      template.arrivalTime <= template.departureTime)
-      ? month + 1
-      : month;
-  const arrivalAt = recurringDate(
-    now.getUTCFullYear(),
-    arrivalMonth,
-    template.arrivalDay,
-    template.arrivalTime,
-  );
-  return arrivalAt && arrivalAt > departureAt
-    ? { departureAt, arrivalAt }
-    : null;
-}
-
-function recurringDate(year: number, month: number, day: number, time: string) {
-  const [hours, minutes] = time.split(':').map(Number) as [number, number];
-  const date = new Date(Date.UTC(year, month, day, hours, minutes));
-  return date.getUTCMonth() === ((month % 12) + 12) % 12 &&
-    date.getUTCDate() === day
-    ? date
-    : null;
 }

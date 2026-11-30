@@ -7,37 +7,43 @@ import {
 import { CARRIER_STATUSES } from '../../database/schemas/postal-item.schema.js';
 
 const money = z.coerce.number().finite().positive().max(9_999_999_999.99);
-const parseJson = (value: unknown) => {
-  if (typeof value !== 'string') return value;
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return value;
-  }
-};
-
-export const routeSchema = z
+export const scheduleRowSchema = z
   .object({
+    transportType: z.string().trim().min(1).max(80),
     originCity: z.string().trim().min(1).max(120),
+    departureDay: z.coerce.number().int().min(1).max(31),
+    departureTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     destinationCity: z.string().trim().min(1).max(120),
+    arrivalDay: z.coerce.number().int().min(1).max(31),
+    arrivalTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    arrivalInCurrentMonth: z.boolean(),
+    distanceKm: z.coerce.number().int().positive().max(2_147_483_647),
+    maxWeightGrams: z.coerce.number().int().positive().max(2_147_483_647),
   })
-  .refine(
-    ({ originCity, destinationCity }) =>
-      originCity.toLocaleLowerCase() !== destinationCity.toLocaleLowerCase(),
-    { message: 'Route cities must be different' },
-  );
-
-export const scheduleRowSchema = z.object({
-  transportType: z.string().trim().min(1).max(80),
-  originCity: z.string().trim().min(1).max(120),
-  departureDay: z.coerce.number().int().min(1).max(31),
-  departureTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  destinationCity: z.string().trim().min(1).max(120),
-  arrivalDay: z.coerce.number().int().min(1).max(31),
-  arrivalTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  distanceKm: z.coerce.number().int().positive().max(2_147_483_647),
-  maxWeightGrams: z.coerce.number().int().positive().max(2_147_483_647),
-});
+  .superRefine((row, context) => {
+    if (
+      row.originCity.toLocaleLowerCase() ===
+      row.destinationCity.toLocaleLowerCase()
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['destinationCity'],
+        message: 'Route cities must be different',
+      });
+    }
+    if (
+      row.arrivalInCurrentMonth &&
+      (row.arrivalDay < row.departureDay ||
+        (row.arrivalDay === row.departureDay &&
+          row.arrivalTime <= row.departureTime))
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['arrivalInCurrentMonth'],
+        message: 'Arrival must be after departure in the current month',
+      });
+    }
+  });
 
 export const createContractorApplicationSchema = z.object({
   organizationName: z.string().trim().min(1).max(200),
@@ -48,10 +54,6 @@ export const createContractorApplicationSchema = z.object({
   password: z.string().min(12).max(128),
   pricePerKg: money,
   pricePer100Km: money,
-  routes: z.preprocess(parseJson, z.array(routeSchema).min(1).max(100)),
-  scheduleRows: z
-    .preprocess(parseJson, z.array(scheduleRowSchema).min(1).max(1000))
-    .optional(),
 });
 
 export const applicationListQuerySchema = z.object({

@@ -12,15 +12,7 @@ import {
   saveDownloadedFile,
 } from "../lib/api";
 import { AppLink } from "../lib/navigation";
-import type {
-  ContractorApplication,
-  ContractorRoute,
-} from "../contractor/types";
-
-const emptyRoute = (): ContractorRoute => ({
-  originCity: "",
-  destinationCity: "",
-});
+import type { ContractorApplication } from "../contractor/types";
 
 export function ContractorRegistrationPage() {
   const { t } = useI18n();
@@ -33,7 +25,6 @@ export function ContractorRegistrationPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pricePerKg, setPricePerKg] = useState("");
   const [pricePer100Km, setPricePer100Km] = useState("");
-  const [routes, setRoutes] = useState<ContractorRoute[]>([emptyRoute()]);
   const [schedule, setSchedule] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -41,18 +32,6 @@ export function ContractorRegistrationPage() {
   const [application, setApplication] = useState<ContractorApplication | null>(
     null,
   );
-
-  const updateRoute = (
-    index: number,
-    field: keyof ContractorRoute,
-    value: string,
-  ) => {
-    setRoutes((current) =>
-      current.map((route, routeIndex) =>
-        routeIndex === index ? { ...route, [field]: value } : route,
-      ),
-    );
-  };
 
   const downloadTemplate = async () => {
     setDownloading(true);
@@ -84,13 +63,6 @@ export function ContractorRegistrationPage() {
       setError(t("Attach a completed XLSX schedule."));
       return;
     }
-    const validRoutes = routes.filter(
-      (route) => route.originCity.trim() && route.destinationCity.trim(),
-    );
-    if (validRoutes.length !== routes.length) {
-      setError(t("Complete every route or remove empty rows."));
-      return;
-    }
     const form = new FormData();
     form.append("organizationName", organizationName);
     form.append("registrationNumber", registrationNumber);
@@ -100,7 +72,6 @@ export function ContractorRegistrationPage() {
     form.append("password", password);
     form.append("pricePerKg", pricePerKg);
     form.append("pricePer100Km", pricePer100Km);
-    form.append("routes", JSON.stringify(validRoutes));
     form.append("schedule", schedule);
     setSubmitting(true);
     try {
@@ -122,7 +93,7 @@ export function ContractorRegistrationPage() {
         <FormHeader
           eyebrow="Application received"
           title="Registration is under review"
-          description="An administrator will review your organization, routes, tariffs, and schedule. You can sign in after approval."
+          description="An administrator will review your organization, tariffs, and schedule. You can sign in after approval."
         />
         <div className="contractor-application-reference">
           <span>{t("Application number")}</span>
@@ -141,7 +112,7 @@ export function ContractorRegistrationPage() {
       <FormHeader
         eyebrow="Carrier partnership"
         title="Register a contractor"
-        description="Submit your organization, routes, tariffs, and regular transport schedule for review."
+        description="Submit your organization, tariffs, and regular transport schedule for review. Routes will be taken from the XLSX schedule."
       />
       <form
         className="auth-form contractor-registration-form"
@@ -245,60 +216,13 @@ export function ContractorRegistrationPage() {
           </div>
         </fieldset>
         <fieldset>
-          <legend>{t("Transport routes")}</legend>
-          <div className="contractor-route-list">
-            {routes.map((route, index) => (
-              <div className="contractor-route-row" key={index}>
-                <FormField
-                  label="Origin city"
-                  value={route.originCity}
-                  maxLength={120}
-                  onChange={(event) =>
-                    updateRoute(index, "originCity", event.target.value)
-                  }
-                  required
-                />
-                <span aria-hidden="true">→</span>
-                <FormField
-                  label="Destination city"
-                  value={route.destinationCity}
-                  maxLength={120}
-                  onChange={(event) =>
-                    updateRoute(index, "destinationCity", event.target.value)
-                  }
-                  required
-                />
-                <Button
-                  type="button"
-                  variant="quiet"
-                  disabled={routes.length === 1}
-                  onClick={() =>
-                    setRoutes((current) =>
-                      current.filter((_, routeIndex) => routeIndex !== index),
-                    )
-                  }
-                >
-                  {t("Remove")}
-                </Button>
-              </div>
-            ))}
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setRoutes((current) => [...current, emptyRoute()])}
-          >
-            {t("Add route")}
-          </Button>
-        </fieldset>
-        <fieldset>
           <legend>{t("Regular schedule")}</legend>
           <div className="contractor-schedule-upload">
             <div>
               <strong>{t("XLSX schedule")}</strong>
               <p>
                 {t(
-                  "Download the template, add your recurring flights, and attach the completed file.",
+                  "Download the template, add your recurring trips, and attach the completed file.",
                 )}
               </p>
             </div>

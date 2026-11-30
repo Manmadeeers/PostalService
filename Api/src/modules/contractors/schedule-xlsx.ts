@@ -11,6 +11,11 @@ const COLUMNS = [
   { header: 'Город прибытия', key: 'destinationCity', width: 22 },
   { header: 'День прибытия', key: 'arrivalDay', width: 18 },
   { header: 'Время прибытия', key: 'arrivalTime', width: 18 },
+  {
+    header: 'Прибытие в текущем месяце',
+    key: 'arrivalInCurrentMonth',
+    width: 31,
+  },
   { header: 'Расстояние, км', key: 'distanceKm', width: 18 },
   { header: 'Максимальный вес, кг', key: 'maxWeightKg', width: 24 },
 ] as const;
@@ -30,6 +35,8 @@ const HEADER_ALIASES: Record<string, string> = {
   'arrival day': 'arrivalDay',
   'время прибытия': 'arrivalTime',
   'arrival time': 'arrivalTime',
+  'прибытие в текущем месяце': 'arrivalInCurrentMonth',
+  'arrival in current month': 'arrivalInCurrentMonth',
   расстояние: 'distanceKm',
   'расстояние, км': 'distanceKm',
   'distance km': 'distanceKm',
@@ -50,11 +57,21 @@ export async function createScheduleTemplate(): Promise<Buffer> {
     destinationCity: 'Лондон',
     arrivalDay: 17,
     arrivalTime: '17:00',
+    arrivalInCurrentMonth: 'Да',
     distanceKm: 1000,
     maxWeightKg: 200,
   });
   worksheet.getRow(1).font = { bold: true };
   worksheet.views = [{ state: 'frozen', ySplit: 1 }];
+  const arrivalMonthColumn =
+    COLUMNS.findIndex((column) => column.key === 'arrivalInCurrentMonth') + 1;
+  for (let row = 2; row <= 1001; row += 1) {
+    worksheet.getCell(row, arrivalMonthColumn).dataValidation = {
+      type: 'list',
+      allowBlank: false,
+      formulae: ['"Да,Нет"'],
+    };
+  }
   const value = await workbook.xlsx.writeBuffer();
   return Buffer.from(value);
 }
@@ -105,6 +122,9 @@ export async function parseScheduleWorkbook(
       values[key] = cellValue(row.getCell(column).value);
     values.departureTime = scheduleTime(values.departureTime);
     values.arrivalTime = scheduleTime(values.arrivalTime);
+    values.arrivalInCurrentMonth = scheduleBoolean(
+      values.arrivalInCurrentMonth,
+    );
     values.distanceKm = numericValue(values.distanceKm);
     values.maxWeightGrams = numericValue(values.maxWeightKg) * 1000;
     delete values.maxWeightKg;
@@ -169,4 +189,16 @@ function numericValue(value: unknown): number {
     if (match) return Number(match[0]);
   }
   return Number.NaN;
+}
+
+function scheduleBoolean(value: unknown): unknown {
+  if (typeof value === 'boolean') return value;
+  if (value === 1) return true;
+  if (value === 0) return false;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLocaleLowerCase();
+    if (['да', 'yes', 'true', '1'].includes(normalized)) return true;
+    if (['нет', 'no', 'false', '0'].includes(normalized)) return false;
+  }
+  return value;
 }

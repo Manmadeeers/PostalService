@@ -123,7 +123,7 @@ export function ContractorFlightsPanel({
             maxWeightGrams: Math.round(Number(edit.maxWeightKg) * 1000),
           }),
         }),
-      "Flight updated.",
+      "Trip updated.",
     );
   };
 
@@ -151,9 +151,9 @@ export function ContractorFlightsPanel({
       <header className="postal-section-heading">
         <div>
           <span className="form-eyebrow">{t("Transport schedule")}</span>
-          <h2 id="contractor-flights-title">{t("Flights")}</h2>
+          <h2 id="contractor-flights-title">{t("Trips")}</h2>
           <p>
-            {t("Manage upcoming flights and monitor accepted cargo capacity.")}
+            {t("Manage upcoming trips and monitor accepted cargo capacity.")}
           </p>
         </div>
         <Button
@@ -166,7 +166,7 @@ export function ContractorFlightsPanel({
       </header>
       <div className="contractor-flight-toolbar">
         <SelectField
-          label="Flight status"
+          label="Trip status"
           value={status}
           onChange={(event) => setStatus(event.target.value)}
         >
@@ -214,8 +214,8 @@ export function ContractorFlightsPanel({
       {!loading && flights.length === 0 && (
         <div className="postal-empty">
           <TruckIcon />
-          <strong>{t("No flights found")}</strong>
-          <p>{t("No flights match the selected status.")}</p>
+          <strong>{t("No trips found")}</strong>
+          <p>{t("No trips match the selected status.")}</p>
         </div>
       )}
       <div className="contractor-flight-grid">
@@ -364,11 +364,11 @@ export function ContractorFlightsPanel({
                                 `/contractors/flights/${flight.id}/start`,
                                 { method: "POST" },
                               ),
-                            "Flight started.",
+                            "Trip started.",
                           )
                         }
                       >
-                        {t("Start flight")}
+                        {t("Start trip")}
                       </Button>
                       <Button
                         variant="danger"
@@ -377,7 +377,7 @@ export function ContractorFlightsPanel({
                           if (
                             window.confirm(
                               t(
-                                "Cancel flight {number} and reassign its parcels?",
+                                "Cancel trip {number} and reassign its parcels?",
                                 { number: flight.flightNumber },
                               ),
                             )
@@ -388,7 +388,7 @@ export function ContractorFlightsPanel({
                                 request(`/contractors/flights/${flight.id}`, {
                                   method: "DELETE",
                                 }),
-                              "Flight cancelled and parcels reassigned.",
+                              "Trip cancelled and parcels reassigned.",
                             );
                           }
                         }}
@@ -411,11 +411,11 @@ export function ContractorFlightsPanel({
                               `/contractors/flights/${flight.id}/complete`,
                               { method: "POST" },
                             ),
-                          "Flight completed.",
+                          "Trip completed.",
                         )
                       }
                     >
-                      {t("Complete flight")}
+                      {t("Complete trip")}
                     </Button>
                   )}
                 </div>

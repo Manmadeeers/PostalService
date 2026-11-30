@@ -47,7 +47,7 @@ export class AdminOfficesService {
       return await this.dataSource.getRepository(PostOfficeSchema).save({
         postIndex: input.postIndex,
         address: input.address,
-        phone: input.phone ?? null,
+        phone: null,
         city: input.city ?? null,
       });
     } catch (error: unknown) {

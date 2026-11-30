@@ -1726,26 +1726,6 @@ a.button:hover {
 .contractor-password-checklist {
   align-self: end;
 }
-.contractor-route-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.contractor-route-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px;
-}
-.contractor-route-row > span {
-  margin-bottom: 17px;
-  color: var(--soft);
-  font-size: 1.25rem;
-}
-.contractor-route-row > .button {
-  margin-bottom: 1px;
-}
 .contractor-schedule-upload {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2239,15 +2219,6 @@ a.button:hover {
   .contractor-filters,
   .contractor-flight-edit {
     grid-template-columns: 1fr;
-  }
-  .contractor-route-row {
-    grid-template-columns: 1fr;
-  }
-  .contractor-route-row > span {
-    display: none;
-  }
-  .contractor-route-row > .button {
-    justify-self: flex-start;
   }
   .contractor-schedule-upload,
   .contractor-schedule-replace {

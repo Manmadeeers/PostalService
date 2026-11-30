@@ -42,6 +42,7 @@ import type {
   TariffRequestListQuery,
   UpdateFlightInput,
 } from './contractor.schemas.js';
+import { scheduleDates } from './schedule-dates.js';
 import { parseScheduleWorkbook } from './schedule-xlsx.js';
 
 interface UploadedSchedule {
@@ -61,17 +62,20 @@ export class ContractorsService {
     input: CreateContractorApplicationInput,
     file?: UploadedSchedule,
   ) {
-    const scheduleRows = file
-      ? await parseScheduleWorkbook(file.buffer)
-      : input.scheduleRows;
-    if (!scheduleRows) {
+    if (!file) {
       throw new AppError(
         422,
         'An .xlsx schedule file is required',
         'SCHEDULE_FILE_REQUIRED',
       );
     }
-    this.validateScheduleRoutes(scheduleRows, input.routes);
+    const scheduleRows = await parseScheduleWorkbook(file.buffer);
+    const routes = uniqueRoutes(
+      scheduleRows.map(({ originCity, destinationCity }) => ({
+        originCity,
+        destinationCity,
+      })),
+    );
     const passwordHash = await hashPassword(input.password);
     try {
       const application = await this.dataSource.transaction(async (manager) => {
@@ -97,10 +101,10 @@ export class ContractorsService {
             passwordHash,
             pricePerKg: input.pricePerKg.toFixed(2),
             pricePer100Km: input.pricePer100Km.toFixed(2),
-            routes: uniqueRoutes(input.routes),
+            routes,
             scheduleRows,
-            scheduleFileName: file?.originalname ?? 'schedule.xlsx',
-            scheduleFile: file?.buffer ?? Buffer.alloc(0),
+            scheduleFileName: file.originalname,
+            scheduleFile: file.buffer,
             status: 'pending',
             reviewComment: null,
             reviewedBy: null,
@@ -116,7 +120,10 @@ export class ContractorsService {
               type: 'contractor_application_submitted',
               title: 'New contractor application',
               message: `${saved.organizationName} submitted an application`,
-              payload: { applicationId: saved.id },
+              payload: {
+                applicationId: saved.id,
+                organizationName: saved.organizationName,
+              },
               readAt: null,
             })),
           );
@@ -489,7 +496,10 @@ export class ContractorsService {
           'tariff_change_requested',
           'Tariff change requested',
           `${contractor.organizationName} proposed new tariffs`,
-          { tariffRequestId: saved.id },
+          {
+            tariffRequestId: saved.id,
+            organizationName: contractor.organizationName,
+          },
         );
         return saved;
       });
@@ -596,7 +606,10 @@ export class ContractorsService {
         type: `tariff_change_${status}`,
         title: `Tariff change ${status}`,
         message: input.comment ?? `Your tariff change was ${status}`,
-        payload: { tariffRequestId: id },
+        payload: {
+          tariffRequestId: id,
+          reviewComment: input.comment ?? null,
+        },
         readAt: null,
       });
       return { requestId: id, status };
@@ -673,6 +686,8 @@ export class ContractorsService {
           payload: {
             postalItemId: item.id,
             flightId,
+            trackingNumber: item.trackingNumber,
+            changeKind: 'flight_updated',
             estimatedDeliveryAt: arrivalAt.toISOString(),
           },
           readAt: null,
@@ -683,7 +698,11 @@ export class ContractorsService {
         'flight_changed',
         'Flight changed',
         `${contractor.organizationName} changed flight ${current.flightNumber}`,
-        { flightId },
+        {
+          flightId,
+          organizationName: contractor.organizationName,
+          flightNumber: current.flightNumber,
+        },
       );
       return manager
         .getRepository(ContractorFlightSchema)
@@ -717,7 +736,11 @@ export class ContractorsService {
         'flight_cancelled',
         'Flight cancelled',
         `${contractor.organizationName} cancelled flight ${flight.flightNumber}`,
-        { flightId },
+        {
+          flightId,
+          organizationName: contractor.organizationName,
+          flightNumber: flight.flightNumber,
+        },
       );
     });
     return { flightId, status: 'cancelled' as const };
@@ -775,7 +798,11 @@ export class ContractorsService {
         'schedule_replaced',
         'Schedule replaced',
         `${contractor.organizationName} uploaded a new schedule`,
-        { contractorId: contractor.id, fileName: file.originalname },
+        {
+          contractorId: contractor.id,
+          organizationName: contractor.organizationName,
+          fileName: file.originalname,
+        },
       );
       return {
         templates: templates.length,
@@ -869,7 +896,10 @@ export class ContractorsService {
                 type: 'carrier_assignment_unavailable',
                 title: 'Carrier assignment unavailable',
                 message: `No replacement flight is currently available for ${item.trackingNumber}`,
-                payload: { postalItemId: item.id },
+                payload: {
+                  postalItemId: item.id,
+                  trackingNumber: item.trackingNumber,
+                },
                 readAt: null,
               });
               continue;
@@ -1043,7 +1073,7 @@ export class ContractorsService {
       for (let offset = 0; offset < 3; offset += 1) {
         const year = from.getUTCFullYear();
         const baseMonth = from.getUTCMonth() + offset;
-        const date = concreteDates(template, year, baseMonth);
+        const date = scheduleDates(template, year, baseMonth);
         if (!date || date.departureAt <= from) continue;
         const flightNumber = `CF-${template.id.slice(0, 8).toUpperCase()}-${formatDateId(date.departureAt)}`;
         const flight = await manager
@@ -1127,34 +1157,6 @@ function uniqueRoutes<
 
 function routeKey(origin: string, destination: string) {
   return `${origin.trim().toLocaleLowerCase()}::${destination.trim().toLocaleLowerCase()}`;
-}
-
-function concreteDates(row: ScheduleRow, year: number, month: number) {
-  const departure = dateFor(year, month, row.departureDay, row.departureTime);
-  if (!departure) return null;
-  const arrivalMonth =
-    row.arrivalDay < row.departureDay ||
-    (row.arrivalDay === row.departureDay &&
-      row.arrivalTime <= row.departureTime)
-      ? month + 1
-      : month;
-  const arrival = dateFor(year, arrivalMonth, row.arrivalDay, row.arrivalTime);
-  if (!arrival || arrival <= departure) return null;
-  return { departureAt: departure, arrivalAt: arrival };
-}
-
-function dateFor(
-  year: number,
-  month: number,
-  day: number,
-  time: string,
-): Date | null {
-  const [hours, minutes] = time.split(':').map(Number) as [number, number];
-  const date = new Date(Date.UTC(year, month, day, hours, minutes));
-  return date.getUTCMonth() === ((month % 12) + 12) % 12 &&
-    date.getUTCDate() === day
-    ? date
-    : null;
 }
 
 function formatDateId(date: Date) {

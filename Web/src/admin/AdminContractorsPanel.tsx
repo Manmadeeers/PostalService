@@ -208,7 +208,7 @@ export function AdminContractorsPanel({
               </dl>
               <div className="contractor-application-columns">
                 <div>
-                  <strong>{t("Routes")}</strong>
+                  <strong>{t("Transport routes")}</strong>
                   {application.routes.map((route) => (
                     <span key={`${route.originCity}-${route.destinationCity}`}>
                       {route.originCity} → {route.destinationCity}
@@ -216,15 +216,21 @@ export function AdminContractorsPanel({
                   ))}
                 </div>
                 <div>
-                  <strong>{t("Schedule rows")}</strong>
+                  <strong>{t("Trips")}</strong>
                   {application.scheduleRows.map((row, index) => (
                     <span
                       key={`${row.originCity}-${row.destinationCity}-${index}`}
                     >
                       {row.transportType}: {row.originCity} {row.departureDay},{" "}
                       {row.departureTime} → {row.destinationCity}{" "}
-                      {row.arrivalDay}, {row.arrivalTime} · {row.distanceKm} km
-                      · {formatWeight(row.maxWeightGrams, language)}
+                      {row.arrivalDay}, {row.arrivalTime} (
+                      {t(
+                        row.arrivalInCurrentMonth
+                          ? "current month"
+                          : "next month",
+                      )}
+                      ) · {row.distanceKm} km ·{" "}
+                      {formatWeight(row.maxWeightGrams, language)}
                     </span>
                   ))}
                 </div>

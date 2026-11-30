@@ -19,6 +19,7 @@ export interface ScheduleRow {
   destinationCity: string;
   arrivalDay: number;
   arrivalTime: string;
+  arrivalInCurrentMonth: boolean;
   distanceKm: number;
   maxWeightGrams: number;
 }

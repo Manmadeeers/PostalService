@@ -444,7 +444,12 @@ export class OperatorService {
         type: 'postal_item_accepted_by_carrier',
         title: 'Postal item handed over',
         message: `Postal item ${item.trackingNumber} was handed over for flight ${flight.flightNumber}`,
-        payload: { postalItemId: item.id, flightId: flight.id },
+        payload: {
+          postalItemId: item.id,
+          flightId: flight.id,
+          trackingNumber: item.trackingNumber,
+          flightNumber: flight.flightNumber,
+        },
         readAt: null,
       });
     });

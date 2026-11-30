@@ -65,7 +65,6 @@ export const officeFiltersSchema = z.object({
 export const createOfficeSchema = z.object({
   postIndex: z.string().trim().min(1).max(32),
   address: z.string().trim().min(1).max(500),
-  phone: trimmedNullable(32, 3).optional(),
   city: trimmedNullable(120).optional(),
 });
 

@@ -23,7 +23,7 @@ export function ContractorDashboardPage() {
             <h1>{t("Contractor workspace")}</h1>
             <p>
               {t(
-                "Manage assigned parcels, regular flights, and approved tariffs.",
+                "Manage assigned parcels, regular trips, and approved tariffs.",
               )}
             </p>
           </div>
@@ -46,7 +46,7 @@ export function ContractorDashboardPage() {
             onClick={() => setView("flights")}
           >
             <TruckIcon />
-            {t("Flights")}
+            {t("Trips")}
           </button>
           <button
             type="button"

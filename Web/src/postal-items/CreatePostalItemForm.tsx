@@ -310,7 +310,7 @@ export function CreatePostalItemForm({
               />
               <TextAreaField
                 className="postal-address-field"
-                label="Delivery address"
+                label="Recipient address"
                 icon="location"
                 maxLength={500}
                 rows={3}
