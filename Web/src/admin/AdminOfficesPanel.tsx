@@ -281,7 +281,7 @@ export function AdminOfficesPanel({
             }
             required
           />
-          <label className="admin-checkbox-field">
+          <label className="admin-warehouse-toggle">
             <input
               type="checkbox"
               checked={draft.isWarehouse}
@@ -292,10 +292,8 @@ export function AdminOfficesPanel({
                 }))
               }
             />
-            <span>
-              <strong>{t("Also functions as a warehouse")}</strong>
-              <small>{t("Warehouse operators can be assigned here.")}</small>
-            </span>
+            <span className="admin-warehouse-toggle-control" aria-hidden="true" />
+            <span>{t("Warehouse")}</span>
           </label>
         </div>
         <Button type="submit" loading={busy === "create"}>
@@ -371,7 +369,7 @@ export function AdminOfficesPanel({
                   setOfficeField(office, "phone", event.target.value)
                 }
               />
-              <label className="admin-checkbox-field">
+              <label className="admin-warehouse-toggle">
                 <input
                   type="checkbox"
                   checked={values.isWarehouse}
@@ -379,12 +377,11 @@ export function AdminOfficesPanel({
                     setOfficeField(office, "isWarehouse", event.target.checked)
                   }
                 />
-                <span>
-                  <strong>{t("Also functions as a warehouse")}</strong>
-                  <small>
-                    {t("Warehouse operators can be assigned here.")}
-                  </small>
-                </span>
+                <span
+                  className="admin-warehouse-toggle-control"
+                  aria-hidden="true"
+                />
+                <span>{t("Warehouse")}</span>
               </label>
               <div className="admin-card-actions">
                 <Button

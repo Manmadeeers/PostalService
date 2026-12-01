@@ -416,7 +416,7 @@ export const russianTranslations: Record<string, string> = {
   Parcel: "Посылка",
   Package: "Пакет",
   "Standard parcel": "Стандартная посылка",
-  Document: "Документы",
+  Document: "Письмо",
   "Document envelope": "Конверт с документами",
   "Office queue": "Очередь отделения",
   "Review items visible to your post office and record their next status.":
