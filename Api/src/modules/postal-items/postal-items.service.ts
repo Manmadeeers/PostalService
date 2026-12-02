@@ -55,6 +55,9 @@ interface PostalItemRow {
   destinationOfficeId: string;
   destinationPostIndex: string;
   destinationAddress: string;
+  warehouseOfficeId: string | null;
+  warehousePostIndex: string | null;
+  warehouseAddress: string | null;
   currentOfficeId: string;
   currentPostIndex: string;
   currentOfficeAddress: string;
@@ -136,6 +139,13 @@ export class PostalItemsService {
     operator: RequestUser,
     input: CreateOperatorPostalItemInput,
   ): Promise<string> {
+    if (operator.role !== 'operator') {
+      throw new AppError(
+        403,
+        'Warehouse operators cannot register postal items',
+        'REGULAR_OPERATOR_REQUIRED',
+      );
+    }
     if (!operator.officeId) {
       throw new AppError(
         403,
@@ -315,6 +325,9 @@ export class PostalItemsService {
       destinationOffice: {
         postIndex: row.destinationPostIndex,
       },
+      warehouseOffice: row.warehouseOfficeId
+        ? { postIndex: row.warehousePostIndex }
+        : null,
       currentOffice: {
         postIndex: row.currentPostIndex,
       },
@@ -394,6 +407,7 @@ export class PostalItemsService {
       paymentMethod: input.paymentMethod,
       originOfficeId: originOffice.id,
       destinationOfficeId: destinationOffice.id,
+      warehouseOfficeId: null,
       currentOfficeId: originOffice.id,
       currentStatusCode: 'created',
     });
@@ -441,6 +455,11 @@ export class PostalItemsService {
         'destinationOffice',
         'destinationOffice.id = item.destination_office_id',
       )
+      .leftJoin(
+        'post_offices',
+        'warehouseOffice',
+        'warehouseOffice.id = item.warehouse_office_id',
+      )
       .innerJoin(
         'post_offices',
         'currentOffice',
@@ -473,6 +492,9 @@ export class PostalItemsService {
       .addSelect('item.destinationOfficeId', 'destinationOfficeId')
       .addSelect('destinationOffice.post_index', 'destinationPostIndex')
       .addSelect('destinationOffice.address', 'destinationAddress')
+      .addSelect('item.warehouseOfficeId', 'warehouseOfficeId')
+      .addSelect('warehouseOffice.post_index', 'warehousePostIndex')
+      .addSelect('warehouseOffice.address', 'warehouseAddress')
       .addSelect('item.currentOfficeId', 'currentOfficeId')
       .addSelect('currentOffice.post_index', 'currentPostIndex')
       .addSelect('currentOffice.address', 'currentOfficeAddress')
@@ -585,6 +607,13 @@ export class PostalItemsService {
         postIndex: row.destinationPostIndex,
         address: row.destinationAddress,
       },
+      warehouseOffice: row.warehouseOfficeId
+        ? {
+            id: row.warehouseOfficeId,
+            postIndex: row.warehousePostIndex,
+            address: row.warehouseAddress,
+          }
+        : null,
       currentOffice: {
         id: row.currentOfficeId,
         postIndex: row.currentPostIndex,

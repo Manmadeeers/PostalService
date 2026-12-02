@@ -137,7 +137,22 @@ export const russianTranslations: Record<string, string> = {
     "Отправления с доступным действием отделения",
   Incoming: "Входящие",
   "Items currently in transit here": "Отправления, направляющиеся сюда",
-  "Ready for pickup": "Готово к выдаче",
+  "In transit to warehouse": "В пути на склад",
+  "At warehouse": "На складе",
+  "Handed to contractor": "Передано контрагенту",
+  "Delivered to post office": "Доставлено в отделение",
+  Issued: "Выдано",
+  "Hand over to contractor": "Передать контрагенту",
+  "A warehouse must have a city": "Для склада необходимо указать город",
+  "A warehouse already exists in this city":
+    "В этом городе уже существует склад",
+  "Incoming to warehouse": "Поступают на склад",
+  "Items moving from post offices to this warehouse":
+    "Отправления, которые следуют из отделений на этот склад",
+  "Items waiting to be handed to a contractor":
+    "Отправления, ожидающие передачи контрагенту",
+  "Items waiting to be issued to recipients":
+    "Отправления, ожидающие выдачи получателям",
   "Items waiting for collection": "Отправления, ожидающие получения",
   "Processed today": "Обработано сегодня",
   "Status updates recorded by you": "Изменения статуса, внесённые вами",
@@ -408,10 +423,17 @@ export const russianTranslations: Record<string, string> = {
   "Updated by {name}": "Обновил: {name}",
   Accepted: "Принято",
   "In transit": "В пути",
-  Collected: "Получено",
   Cancelled: "Отменено",
   Rejected: "Отклонено",
   Returned: "Возвращено",
+  "Only a warehouse operator can hand an item to a contractor":
+    "Передать отправление контрагенту может только оператор склада",
+  "Only a postal item accepted at the warehouse can be handed to a contractor":
+    "Контрагенту можно передать только отправление, принятое на складе",
+  "Warehouse operators cannot register postal items":
+    "Оператор склада не может регистрировать почтовые отправления",
+  "No warehouse is configured in the origin city":
+    "В городе отправления не настроен склад",
   Letter: "Письмо",
   Parcel: "Посылка",
   Package: "Пакет",
@@ -478,6 +500,8 @@ export const russianTranslations: Record<string, string> = {
     "Оператора склада можно назначить только в отделение, выполняющее функцию склада",
   "Cannot remove warehouse status while warehouse operators are assigned":
     "Нельзя убрать функцию склада, пока к отделению назначены операторы склада",
+  "Cannot change warehouse configuration while active postal items are assigned":
+    "Нельзя изменить настройки склада, пока к нему привязаны незавершённые отправления",
   "Operator not found": "Оператор не найден",
   "User not found": "Пользователь не найден",
   "Complete your full name before creating a postal item":

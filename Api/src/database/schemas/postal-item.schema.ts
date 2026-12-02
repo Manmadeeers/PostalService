@@ -33,6 +33,7 @@ export interface PostalItem {
   paymentMethod: PostalItemPaymentMethod;
   originOfficeId: string;
   destinationOfficeId: string;
+  warehouseOfficeId: string | null;
   currentOfficeId: string;
   currentStatusCode: PostalItemStatusCode;
   contractorId: string | null;
@@ -141,6 +142,11 @@ export const PostalItemSchema = new EntitySchema<PostalItem>({
     destinationOfficeId: {
       name: 'destination_office_id',
       type: 'uuid',
+    },
+    warehouseOfficeId: {
+      name: 'warehouse_office_id',
+      type: 'uuid',
+      nullable: true,
     },
     currentOfficeId: {
       name: 'current_office_id',

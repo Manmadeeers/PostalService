@@ -155,6 +155,13 @@ export function PostalItemDetailDialog({
                   <strong>{item.currentOffice.postIndex}</strong>
                   <p>{item.currentOffice.address}</p>
                 </div>
+                {item.warehouseOffice && (
+                  <div>
+                    <span>{t("Warehouse")}</span>
+                    <strong>{item.warehouseOffice.postIndex}</strong>
+                    <p>{item.warehouseOffice.address}</p>
+                  </div>
+                )}
                 <div>
                   <span>{t("Destination")}</span>
                   <strong>{item.destinationOffice.postIndex}</strong>

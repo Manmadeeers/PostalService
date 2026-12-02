@@ -42,6 +42,25 @@ export class ContractorAssignmentService {
       return item;
     }
 
+    const warehouse = origin.isWarehouse
+      ? origin
+      : await manager
+          .getRepository(PostOfficeSchema)
+          .createQueryBuilder('office')
+          .where('office.isWarehouse = true')
+          .andWhere('LOWER(office.city) = LOWER(:originCity)', {
+            originCity: origin.city,
+          })
+          .orderBy('office.postIndex', 'ASC')
+          .getOne();
+    if (!warehouse) {
+      throw new AppError(
+        422,
+        'No warehouse is configured in the origin city',
+        'NO_ORIGIN_WAREHOUSE',
+      );
+    }
+
     const candidate = await manager
       .getRepository(ContractorFlightSchema)
       .createQueryBuilder('flight')
@@ -109,6 +128,7 @@ export class ContractorAssignmentService {
     const update = {
       contractorId: candidate.contractorId,
       contractorFlightId: candidate.id,
+      warehouseOfficeId: warehouse.id,
       carrierStatus:
         preserveCarrierAcceptance &&
         (item.carrierStatus === 'accepted' ||
@@ -423,14 +443,14 @@ export class ContractorAssignmentService {
           { id: item.id },
           {
             carrierStatus: 'delivered',
-            currentStatusCode: 'ready_for_pickup',
+            currentStatusCode: 'delivered_to_office',
             currentOfficeId: item.destinationOfficeId,
             updatedAt: now,
           },
         );
         await manager.getRepository(PostalItemEventSchema).save({
           postalItemId: item.id,
-          statusCode: 'ready_for_pickup',
+          statusCode: 'delivered_to_office',
           officeId: item.destinationOfficeId,
           actorUserId: null,
           comment: `Carrier flight ${flight.flightNumber} arrived automatically`,

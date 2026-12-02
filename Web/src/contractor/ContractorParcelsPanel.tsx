@@ -5,7 +5,11 @@ import { PackageIcon } from "../components/Icons";
 import { SelectField } from "../components/SelectField";
 import { useI18n } from "../i18n/I18nContext";
 import { getErrorMessage } from "../lib/api";
-import { formatDateTime, formatWeight } from "../postal-items/types";
+import {
+  formatDateTime,
+  formatWeight,
+  statusLabel,
+} from "../postal-items/types";
 import {
   carrierStatusLabel,
   type CarrierStatus,
@@ -181,7 +185,7 @@ export function ContractorParcelsPanel({
               </div>
               <div>
                 <dt>{t("Postal status")}</dt>
-                <dd>{t(item.postalStatus)}</dd>
+                <dd>{t(statusLabel(item.postalStatus))}</dd>
               </div>
               <div>
                 <dt>{t("Departure")}</dt>

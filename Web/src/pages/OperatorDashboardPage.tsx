@@ -138,15 +138,31 @@ export function OperatorDashboardPage() {
                 icon={<PackageIcon />}
               />
               <SummaryCard
-                label={t("Incoming")}
+                label={t(
+                  dashboard.operator.role === "warehouse_operator"
+                    ? "Incoming to warehouse"
+                    : "Incoming",
+                )}
                 value={dashboard.summary.incomingItems}
-                note={t("Items currently in transit here")}
+                note={t(
+                  dashboard.operator.role === "warehouse_operator"
+                    ? "Items moving from post offices to this warehouse"
+                    : "Items currently in transit here",
+                )}
                 icon={<BuildingIcon />}
               />
               <SummaryCard
-                label={t("Ready for pickup")}
-                value={dashboard.summary.readyForPickup}
-                note={t("Items waiting for collection")}
+                label={t(
+                  dashboard.operator.role === "warehouse_operator"
+                    ? "At warehouse"
+                    : "Delivered to post office",
+                )}
+                value={dashboard.summary.readyItems}
+                note={t(
+                  dashboard.operator.role === "warehouse_operator"
+                    ? "Items waiting to be handed to a contractor"
+                    : "Items waiting to be issued to recipients",
+                )}
                 icon={<PackageIcon />}
               />
               <SummaryCard
@@ -157,11 +173,13 @@ export function OperatorDashboardPage() {
               />
             </section>
 
-            <OperatorCreatePostalItem
-              officeId={dashboard.office.id}
-              request={authRequest}
-              onCreated={itemUpdated}
-            />
+            {dashboard.operator.role === "operator" && (
+              <OperatorCreatePostalItem
+                officeId={dashboard.office.id}
+                request={authRequest}
+                onCreated={itemUpdated}
+              />
+            )}
 
             <OperatorQueue
               officeId={dashboard.office.id}

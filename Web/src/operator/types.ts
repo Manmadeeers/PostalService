@@ -12,10 +12,11 @@ export type OperatorTargetStatus = Extract<
   PostalItemStatusCode,
   | "accepted"
   | "rejected"
-  | "in_transit"
+  | "to_warehouse"
+  | "at_warehouse"
+  | "handed_to_contractor"
   | "returned"
-  | "ready_for_pickup"
-  | "collected"
+  | "issued"
 >;
 
 export interface OperatorOffice extends PostalItemOffice {
@@ -36,7 +37,7 @@ export interface OperatorDashboard {
     openTasks: number;
     processedToday: number;
     incomingItems: number;
-    readyForPickup: number;
+    readyItems: number;
   };
 }
 
@@ -53,8 +54,10 @@ export interface OperatorPostalItem {
   recipient: PostalItemParty;
   originOffice: PostalItemOffice;
   destinationOffice: PostalItemOffice;
+  warehouseOffice: PostalItemOffice | null;
   currentOffice: PostalItemOffice;
   carrierAssignment: CarrierAssignment | null;
+  canHandoffToCarrier: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,6 +101,7 @@ export function itemOfficeLabel(
   officeId: string,
 ): string {
   if (item.currentOffice.id === officeId) return "At this office";
+  if (item.warehouseOffice?.id === officeId) return "Incoming";
   if (item.destinationOffice.id === officeId) return "Incoming";
   return "Originated here";
 }

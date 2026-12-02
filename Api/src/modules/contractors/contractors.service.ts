@@ -967,7 +967,7 @@ export class ContractorsService {
       });
       for (const item of items) {
         const postalStatus =
-          next === 'in_transit' ? 'in_transit' : 'ready_for_pickup';
+          next === 'in_transit' ? 'in_transit' : 'delivered_to_office';
         await manager.getRepository(PostalItemSchema).update(
           { id: item.id },
           {
@@ -989,6 +989,27 @@ export class ContractorsService {
               : item.currentOfficeId,
           actorUserId: userId,
           comment: `Carrier flight ${flight.flightNumber} ${next === 'in_transit' ? 'departed' : 'arrived'}`,
+        });
+        await manager.getRepository(NotificationSchema).save({
+          recipientUserId: item.senderId,
+          type:
+            next === 'in_transit'
+              ? 'postal_item_in_transit'
+              : 'postal_item_delivered_by_carrier',
+          title:
+            next === 'in_transit'
+              ? 'Postal item is in transit'
+              : 'Postal item arrived',
+          message:
+            next === 'in_transit'
+              ? `Postal item ${item.trackingNumber} departed on flight ${flight.flightNumber}`
+              : `Postal item ${item.trackingNumber} arrived at its destination office`,
+          payload: {
+            postalItemId: item.id,
+            flightId: flight.id,
+            trackingNumber: item.trackingNumber,
+          },
+          readAt: null,
         });
       }
       return { flightId, status: next, updatedPostalItems: items.length };
