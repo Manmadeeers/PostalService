@@ -1,3 +1,5 @@
+import type { PostalItemStatusCode } from "../postal-items/types";
+
 export type ApplicationStatus = "pending" | "approved" | "rejected";
 export type TariffRequestStatus = "pending" | "approved" | "rejected";
 export type FlightStatus =
@@ -87,11 +89,19 @@ export interface ContractorFlight {
   status: FlightStatus;
 }
 
+export interface ContractorFlightOption {
+  id: string;
+  flightNumber: string;
+  originCity: string;
+  destinationCity: string;
+  departureAt: string;
+}
+
 export interface ContractorParcel {
   id: string;
   trackingNumber: string;
   weightGrams: number;
-  postalStatus: string;
+  postalStatus: PostalItemStatusCode;
   carrierStatus: CarrierStatus;
   reward: string;
   estimatedDeliveryAt: string;

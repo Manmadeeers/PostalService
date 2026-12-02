@@ -37,4 +37,16 @@ describe('role authorization middleware', () => {
 
     expect(next).toHaveBeenCalledWith();
   });
+
+  it('allows warehouse operators through shared operator resources', () => {
+    const next = vi.fn<NextFunction>();
+
+    requireRole('operator', 'warehouse_operator')(
+      { user: { ...baseUser, role: 'warehouse_operator' } } as Request,
+      {} as Response,
+      next,
+    );
+
+    expect(next).toHaveBeenCalledWith();
+  });
 });

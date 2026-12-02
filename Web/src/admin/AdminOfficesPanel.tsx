@@ -12,6 +12,7 @@ interface OfficeValues {
   city: string;
   address: string;
   phone: string;
+  isWarehouse: boolean;
 }
 
 type CreateOfficeValues = Omit<OfficeValues, "phone">;
@@ -20,6 +21,7 @@ const EMPTY_NEW_OFFICE: CreateOfficeValues = {
   postIndex: "",
   city: "",
   address: "",
+  isWarehouse: false,
 };
 
 export function AdminOfficesPanel({
@@ -77,12 +79,13 @@ export function AdminOfficesPanel({
       city: office.city ?? "",
       address: office.address,
       phone: office.phone ?? "",
+      isWarehouse: office.isWarehouse,
     };
 
   const setOfficeField = (
     office: PostOffice,
     field: keyof OfficeValues,
-    value: string,
+    value: string | boolean,
   ) => {
     setEdits((current) => ({
       ...current,
@@ -103,6 +106,7 @@ export function AdminOfficesPanel({
           postIndex: draft.postIndex,
           city: draft.city.trim() || null,
           address: draft.address,
+          isWarehouse: draft.isWarehouse,
         }),
       });
       setDraft(EMPTY_NEW_OFFICE);
@@ -128,6 +132,7 @@ export function AdminOfficesPanel({
           city: values.city.trim() || null,
           address: values.address,
           phone: values.phone.trim() || null,
+          isWarehouse: values.isWarehouse,
         }),
       });
       setMessage(
@@ -276,6 +281,20 @@ export function AdminOfficesPanel({
             }
             required
           />
+          <label className="admin-warehouse-toggle">
+            <input
+              type="checkbox"
+              checked={draft.isWarehouse}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  isWarehouse: event.target.checked,
+                }))
+              }
+            />
+            <span className="admin-warehouse-toggle-control" aria-hidden="true" />
+            <span>{t("Warehouse")}</span>
+          </label>
         </div>
         <Button type="submit" loading={busy === "create"}>
           {t("Create post office")}
@@ -294,12 +313,18 @@ export function AdminOfficesPanel({
             values.postIndex !== office.postIndex ||
             values.city !== (office.city ?? "") ||
             values.address !== office.address ||
-            values.phone !== (office.phone ?? "");
+            values.phone !== (office.phone ?? "") ||
+            values.isWarehouse !== office.isWarehouse;
           return (
             <article className="admin-card" key={office.id}>
               <header className="admin-card-header">
                 <div>
                   <span className="admin-role">{t("Post office")}</span>
+                  {office.isWarehouse && (
+                    <span className="admin-role admin-role-warehouse_operator">
+                      {t("Warehouse")}
+                    </span>
+                  )}
                   <h3>{office.postIndex}</h3>
                   <p>
                     {t("Created {date}", {
@@ -344,6 +369,20 @@ export function AdminOfficesPanel({
                   setOfficeField(office, "phone", event.target.value)
                 }
               />
+              <label className="admin-warehouse-toggle">
+                <input
+                  type="checkbox"
+                  checked={values.isWarehouse}
+                  onChange={(event) =>
+                    setOfficeField(office, "isWarehouse", event.target.checked)
+                  }
+                />
+                <span
+                  className="admin-warehouse-toggle-control"
+                  aria-hidden="true"
+                />
+                <span>{t("Warehouse")}</span>
+              </label>
               <div className="admin-card-actions">
                 <Button
                   loading={busy === `${office.id}:save`}

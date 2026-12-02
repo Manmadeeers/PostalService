@@ -1,6 +1,10 @@
-import { QueryFailedError, type DataSource } from 'typeorm';
+import { QueryFailedError, type DataSource, type EntityManager } from 'typeorm';
 import { PostOfficeSchema } from '../../database/schemas/post-office.schema.js';
-import { UserSchema } from '../../database/schemas/user.schema.js';
+import {
+  OPERATOR_ROLES,
+  UserSchema,
+  type OperatorRole,
+} from '../../database/schemas/user.schema.js';
 import { AppError } from '../../lib/app-error.js';
 import { hashPassword } from '../../lib/password.js';
 import type {
@@ -17,8 +21,15 @@ export class AdminOperatorsService {
     this.users = new AdminUsersService(dataSource);
   }
 
-  list(filters: OperatorFilters): Promise<AdminUser[]> {
-    return this.users.list({ ...filters, role: 'operator' });
+  async list(filters: OperatorFilters): Promise<AdminUser[]> {
+    const operators = await Promise.all(
+      OPERATOR_ROLES.map((role) => this.users.list({ ...filters, role })),
+    );
+    return operators
+      .flat()
+      .sort(
+        (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+      );
   }
 
   async create(input: CreateOperatorInput): Promise<AdminUser> {
@@ -26,20 +37,13 @@ export class AdminOperatorsService {
 
     try {
       const operator = await this.dataSource.transaction(async (manager) => {
-        if (
-          input.officeId &&
-          !(await manager
-            .getRepository(PostOfficeSchema)
-            .existsBy({ id: input.officeId }))
-        ) {
-          throw new AppError(404, 'Post office not found', 'OFFICE_NOT_FOUND');
-        }
+        await this.assertOfficeAssignment(manager, input.officeId, input.role);
 
         return manager.getRepository(UserSchema).save({
           email: input.email,
           passwordHash,
           emailVerifiedAt: new Date(),
-          role: 'operator',
+          role: input.role,
           fullName: input.fullName,
           address: input.address ?? null,
           phone: input.phone ?? null,
@@ -66,17 +70,16 @@ export class AdminOperatorsService {
           .where('user.id = :operatorId', { operatorId })
           .getOne();
 
-        if (!operator || operator.role !== 'operator') {
+        if (
+          !operator ||
+          !OPERATOR_ROLES.includes(operator.role as OperatorRole)
+        ) {
           throw this.operatorNotFound();
         }
-        if (
-          input.officeId &&
-          !(await manager
-            .getRepository(PostOfficeSchema)
-            .existsBy({ id: input.officeId }))
-        ) {
-          throw new AppError(404, 'Post office not found', 'OFFICE_NOT_FOUND');
-        }
+        const role = input.role ?? (operator.role as OperatorRole);
+        const officeId =
+          input.officeId !== undefined ? input.officeId : operator.officeId;
+        await this.assertOfficeAssignment(manager, officeId, role);
 
         await manager.getRepository(UserSchema).update(
           { id: operator.id },
@@ -90,6 +93,7 @@ export class AdminOperatorsService {
             ...(input.officeId !== undefined
               ? { officeId: input.officeId }
               : {}),
+            ...(input.role !== undefined ? { role: input.role } : {}),
           },
         );
       });
@@ -105,7 +109,28 @@ export class AdminOperatorsService {
     actorId: string,
     operatorId: string,
   ): Promise<{ deletedId: string }> {
-    return this.users.delete(actorId, operatorId, 'operator');
+    return this.users.delete(actorId, operatorId, [...OPERATOR_ROLES]);
+  }
+
+  private async assertOfficeAssignment(
+    manager: EntityManager,
+    officeId: string | null | undefined,
+    role: OperatorRole,
+  ): Promise<void> {
+    if (!officeId) return;
+    const office = await manager
+      .getRepository(PostOfficeSchema)
+      .findOneBy({ id: officeId });
+    if (!office) {
+      throw new AppError(404, 'Post office not found', 'OFFICE_NOT_FOUND');
+    }
+    if (role === 'warehouse_operator' && !office.isWarehouse) {
+      throw new AppError(
+        400,
+        'Warehouse operators can only be assigned to warehouse-enabled post offices',
+        'WAREHOUSE_OPERATOR_REQUIRES_WAREHOUSE',
+      );
+    }
   }
 
   private rethrowUniqueEmail(error: unknown): void {

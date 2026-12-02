@@ -212,7 +212,7 @@ describe('client postal items', () => {
         declaredValue: 42.5,
         paymentMethod: 'card',
         senderId: recipientId,
-        currentStatusCode: 'collected',
+        currentStatusCode: 'issued',
         recipient: {
           fullName: '  Postal Recipient  ',
           email: emails.recipient.toUpperCase(),

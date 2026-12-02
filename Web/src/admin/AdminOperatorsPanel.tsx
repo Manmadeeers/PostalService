@@ -4,7 +4,7 @@ import { Feedback } from "../components/Feedback";
 import { FormField } from "../components/FormField";
 import { SelectField } from "../components/SelectField";
 import { TextAreaField } from "../components/TextAreaField";
-import { getErrorMessage } from "../lib/api";
+import { getErrorMessage, type UserRole } from "../lib/api";
 import type { AdminUser, PostOffice } from "./types";
 import { useI18n } from "../i18n/I18nContext";
 
@@ -14,6 +14,7 @@ interface OperatorValues {
   address: string;
   phone: string;
   officeId: string;
+  role: Extract<UserRole, "operator" | "warehouse_operator">;
 }
 
 interface OperatorDraft extends OperatorValues {
@@ -27,6 +28,7 @@ const EMPTY_OPERATOR: OperatorDraft = {
   phone: "",
   officeId: "",
   password: "",
+  role: "operator",
 };
 
 export function AdminOperatorsPanel({
@@ -84,6 +86,10 @@ export function AdminOperatorsPanel({
       address: operator.address ?? "",
       phone: operator.phone ?? "",
       officeId: operator.officeId ?? "",
+      role:
+        operator.role === "warehouse_operator"
+          ? "warehouse_operator"
+          : "operator",
     };
 
   const setOperatorField = (
@@ -113,6 +119,7 @@ export function AdminOperatorsPanel({
           address: draft.address.trim() || null,
           phone: draft.phone.trim() || null,
           officeId: draft.officeId || null,
+          role: draft.role,
         }),
       });
       setDraft(EMPTY_OPERATOR);
@@ -139,6 +146,7 @@ export function AdminOperatorsPanel({
           address: values.address.trim() || null,
           phone: values.phone.trim() || null,
           officeId: values.officeId || null,
+          role: values.role,
         }),
       });
       setMessage(t("{name} was updated.", { name: values.fullName }));
@@ -161,7 +169,11 @@ export function AdminOperatorsPanel({
         body: JSON.stringify({ password }),
       });
       setPasswords((current) => ({ ...current, [operator.id]: "" }));
-      setMessage(t("Password reset for {name}; active sessions were revoked.", { name: operator.fullName ?? operator.email }));
+      setMessage(
+        t("Password reset for {name}; active sessions were revoked.", {
+          name: operator.fullName ?? operator.email,
+        }),
+      );
     } catch (caught) {
       setError(t(getErrorMessage(caught)));
     } finally {
@@ -172,7 +184,9 @@ export function AdminOperatorsPanel({
   const deleteOperator = async (operator: AdminUser) => {
     if (
       !window.confirm(
-        t("Delete operator {name}? This cannot be undone.", { name: operator.fullName ?? operator.email }),
+        t("Delete operator {name}? This cannot be undone.", {
+          name: operator.fullName ?? operator.email,
+        }),
       )
     ) {
       return;
@@ -182,7 +196,9 @@ export function AdminOperatorsPanel({
     setMessage("");
     try {
       await request(`/admin/operators/${operator.id}`, { method: "DELETE" });
-      setMessage(t("{name} was deleted.", { name: operator.fullName ?? operator.email }));
+      setMessage(
+        t("{name} was deleted.", { name: operator.fullName ?? operator.email }),
+      );
       await load();
     } catch (caught) {
       setError(t(getErrorMessage(caught)));
@@ -203,7 +219,11 @@ export function AdminOperatorsPanel({
         <div>
           <span className="form-eyebrow">{t("Operator management")}</span>
           <h2 id="admin-operators-title">{t("Operators")}</h2>
-          <p>{t("Create operator accounts, maintain their details, and control post-office assignments.")}</p>
+          <p>
+            {t(
+              "Create regular and warehouse operator accounts and control their assignments.",
+            )}
+          </p>
         </div>
         <Button
           variant="secondary"
@@ -249,7 +269,9 @@ export function AdminOperatorsPanel({
           <span className="form-eyebrow">{t("New employee account")}</span>
           <h3>{t("Add an operator")}</h3>
           <p className="admin-create-note">
-            {t("Admin-created operator emails are trusted immediately. Share the temporary password securely.")}
+            {t(
+              "Admin-created operator emails are trusted immediately. Share the temporary password securely.",
+            )}
           </p>
         </div>
         <div className="operator-create-fields">
@@ -265,6 +287,29 @@ export function AdminOperatorsPanel({
             }
             required
           />
+          <SelectField
+            label="Operator type"
+            value={draft.role}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                role: event.target.value as OperatorDraft["role"],
+                officeId:
+                  event.target.value === "warehouse_operator" &&
+                  !offices.find(
+                    (office) =>
+                      office.id === current.officeId && office.isWarehouse,
+                  )
+                    ? ""
+                    : current.officeId,
+              }))
+            }
+          >
+            <option value="operator">{t("Regular operator")}</option>
+            <option value="warehouse_operator">
+              {t("Warehouse operator")}
+            </option>
+          </SelectField>
           <FormField
             label="Email address"
             type="email"
@@ -312,11 +357,15 @@ export function AdminOperatorsPanel({
             }
           >
             <option value="">{t("Not assigned")}</option>
-            {offices.map((office) => (
-              <option key={office.id} value={office.id}>
-                {office.postIndex} — {office.address}
-              </option>
-            ))}
+            {offices
+              .filter(
+                (office) => draft.role === "operator" || office.isWarehouse,
+              )
+              .map((office) => (
+                <option key={office.id} value={office.id}>
+                  {office.postIndex} — {office.address}
+                </option>
+              ))}
           </SelectField>
           <TextAreaField
             label="Address"
@@ -338,7 +387,9 @@ export function AdminOperatorsPanel({
       </form>
 
       {!loading && operators.length === 0 && (
-        <div className="admin-empty">{t("No operators match these filters.")}</div>
+        <div className="admin-empty">
+          {t("No operators match these filters.")}
+        </div>
       )}
       <div className="admin-card-grid">
         {operators.map((operator) => {
@@ -349,7 +400,8 @@ export function AdminOperatorsPanel({
             values.fullName !== (operator.fullName ?? "") ||
             values.address !== (operator.address ?? "") ||
             values.phone !== (operator.phone ?? "") ||
-            values.officeId !== (operator.officeId ?? "");
+            values.officeId !== (operator.officeId ?? "") ||
+            values.role !== operator.role;
 
           return (
             <article
@@ -358,8 +410,12 @@ export function AdminOperatorsPanel({
             >
               <header className="admin-card-header">
                 <div>
-                  <span className="admin-role admin-role-operator">
-                    {t("Operator")}
+                  <span className={`admin-role admin-role-${operator.role}`}>
+                    {t(
+                      operator.role === "warehouse_operator"
+                        ? "Warehouse operator"
+                        : "Regular operator",
+                    )}
                   </span>
                   <h3>{operator.fullName ?? t("Unnamed operator")}</h3>
                   <p>{operator.email}</p>
@@ -367,15 +423,23 @@ export function AdminOperatorsPanel({
               </header>
               <div className="admin-card-meta">
                 <span>
-                  {t(operator.emailVerified ? "Verified email" : "Email pending")}
+                  {t(
+                    operator.emailVerified ? "Verified email" : "Email pending",
+                  )}
                 </span>
                 <span>
                   {operator.officePostIndex
-                    ? t("Office {postIndex}", { postIndex: operator.officePostIndex })
+                    ? t("Office {postIndex}", {
+                        postIndex: operator.officePostIndex,
+                      })
                     : t("No office assigned")}
                 </span>
                 <span>
-                  {t("Joined {date}", { date: new Date(operator.createdAt).toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB") })}
+                  {t("Joined {date}", {
+                    date: new Date(operator.createdAt).toLocaleDateString(
+                      language === "ru" ? "ru-RU" : "en-GB",
+                    ),
+                  })}
                 </span>
               </div>
 
@@ -410,6 +474,33 @@ export function AdminOperatorsPanel({
                   placeholder="Not provided"
                 />
                 <SelectField
+                  label="Operator type"
+                  value={values.role}
+                  onChange={(event) => {
+                    const role = event.target.value as OperatorValues["role"];
+                    const keepsOffice =
+                      role === "operator" ||
+                      offices.some(
+                        (office) =>
+                          office.id === values.officeId && office.isWarehouse,
+                      );
+                    setEdits((current) => ({
+                      ...current,
+                      [operator.id]: {
+                        ...values,
+                        role,
+                        officeId: keepsOffice ? values.officeId : "",
+                      },
+                    }));
+                    setMessage("");
+                  }}
+                >
+                  <option value="operator">{t("Regular operator")}</option>
+                  <option value="warehouse_operator">
+                    {t("Warehouse operator")}
+                  </option>
+                </SelectField>
+                <SelectField
                   label="Assigned post office"
                   value={values.officeId}
                   onChange={(event) =>
@@ -417,11 +508,16 @@ export function AdminOperatorsPanel({
                   }
                 >
                   <option value="">{t("Not assigned")}</option>
-                  {offices.map((office) => (
-                    <option key={office.id} value={office.id}>
-                      {office.postIndex} — {office.address}
-                    </option>
-                  ))}
+                  {offices
+                    .filter(
+                      (office) =>
+                        values.role === "operator" || office.isWarehouse,
+                    )
+                    .map((office) => (
+                      <option key={office.id} value={office.id}>
+                        {office.postIndex} — {office.address}
+                      </option>
+                    ))}
                 </SelectField>
                 <TextAreaField
                   className="operator-address-field"

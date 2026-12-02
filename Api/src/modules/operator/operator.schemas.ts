@@ -3,10 +3,10 @@ import { z } from 'zod';
 export const OPERATOR_TARGET_STATUS_CODES = [
   'accepted',
   'rejected',
-  'in_transit',
+  'to_warehouse',
+  'at_warehouse',
   'returned',
-  'ready_for_pickup',
-  'collected',
+  'issued',
 ] as const;
 
 export const operatorPostalItemListQuerySchema = z.object({
@@ -14,9 +14,12 @@ export const operatorPostalItemListQuerySchema = z.object({
     .enum([
       'created',
       'accepted',
+      'to_warehouse',
+      'at_warehouse',
+      'handed_to_contractor',
       'in_transit',
-      'ready_for_pickup',
-      'collected',
+      'delivered_to_office',
+      'issued',
       'cancelled',
       'rejected',
       'returned',

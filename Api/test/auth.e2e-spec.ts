@@ -281,6 +281,7 @@ describe('authentication workflow', () => {
     });
     const managedEmail = `managed-${randomUUID()}@example.com`;
     const operatorEmail = `operator-${randomUUID()}@example.com`;
+    const warehouseOperatorEmail = `warehouse-operator-${randomUUID()}@example.com`;
     const updatedOperatorEmail = `updated-operator-${randomUUID()}@example.com`;
     const operatorPassword = 'temporary operator password';
     const managedUser = await AppDataSource.getRepository(UserSchema).save({
@@ -311,6 +312,109 @@ describe('authentication workflow', () => {
       .expect(201);
     const officeId = createdOffice.body.office.id as string;
     expect(createdOffice.body.office.phone).toBeNull();
+    expect(createdOffice.body.office.isWarehouse).toBe(false);
+
+    const missingWarehouseCity = await request(app)
+      .post('/admin/offices')
+      .set('Authorization', authorization)
+      .send({
+        postIndex: `WH-MISSING-${randomUUID().slice(0, 8)}`,
+        address: 'Warehouse without city',
+        isWarehouse: true,
+      })
+      .expect(400);
+    expect(missingWarehouseCity.body.code).toBe('WAREHOUSE_CITY_REQUIRED');
+
+    const warehouseCity = `Warehouse City ${randomUUID().slice(0, 8)}`;
+    const createdWarehouseOffice = await request(app)
+      .post('/admin/offices')
+      .set('Authorization', authorization)
+      .send({
+        postIndex: `WH-${randomUUID().slice(0, 8)}`,
+        address: '11 Warehouse Route',
+        city: warehouseCity,
+        isWarehouse: true,
+      })
+      .expect(201);
+    const warehouseOfficeId = createdWarehouseOffice.body.office.id as string;
+    expect(createdWarehouseOffice.body.office.isWarehouse).toBe(true);
+
+    const duplicateWarehouse = await request(app)
+      .post('/admin/offices')
+      .set('Authorization', authorization)
+      .send({
+        postIndex: `WH-DUP-${randomUUID().slice(0, 8)}`,
+        address: 'Duplicate Warehouse Route',
+        city: `  ${warehouseCity.toUpperCase()}  `,
+        isWarehouse: true,
+      })
+      .expect(409);
+    expect(duplicateWarehouse.body.code).toBe(
+      'WAREHOUSE_ALREADY_EXISTS_IN_CITY',
+    );
+
+    const duplicateWarehouseUpdate = await request(app)
+      .patch(`/admin/offices/${officeId}`)
+      .set('Authorization', authorization)
+      .send({ city: warehouseCity.toLowerCase(), isWarehouse: true })
+      .expect(409);
+    expect(duplicateWarehouseUpdate.body.code).toBe(
+      'WAREHOUSE_ALREADY_EXISTS_IN_CITY',
+    );
+
+    const rejectedWarehouseOperator = await request(app)
+      .post('/admin/operators')
+      .set('Authorization', authorization)
+      .send({
+        email: `invalid-warehouse-${randomUUID()}@example.com`,
+        password: operatorPassword,
+        fullName: 'Invalid Warehouse Operator',
+        officeId,
+        role: 'warehouse_operator',
+      })
+      .expect(400);
+    expect(rejectedWarehouseOperator.body.code).toBe(
+      'WAREHOUSE_OPERATOR_REQUIRES_WAREHOUSE',
+    );
+
+    const createdWarehouseOperator = await request(app)
+      .post('/admin/operators')
+      .set('Authorization', authorization)
+      .send({
+        email: warehouseOperatorEmail,
+        password: operatorPassword,
+        fullName: 'Warehouse Operator',
+        officeId: warehouseOfficeId,
+        role: 'warehouse_operator',
+      })
+      .expect(201);
+    const warehouseOperatorId = createdWarehouseOperator.body.operator
+      .id as string;
+    expect(createdWarehouseOperator.body.operator).toMatchObject({
+      role: 'warehouse_operator',
+      officeId: warehouseOfficeId,
+    });
+
+    const warehouseOperatorLogin = await request(app)
+      .post('/auth/login')
+      .send({ email: warehouseOperatorEmail, password: operatorPassword })
+      .expect(200);
+    await request(app)
+      .get('/operator/dashboard')
+      .set(
+        'Authorization',
+        `Bearer ${warehouseOperatorLogin.body.accessToken as string}`,
+      )
+      .expect(200);
+
+    const rejectedWarehouseRemoval = await request(app)
+      .patch(`/admin/offices/${warehouseOfficeId}`)
+      .set('Authorization', authorization)
+      .send({ isWarehouse: false })
+      .expect(400);
+    expect(rejectedWarehouseRemoval.body.code).toBe(
+      'OFFICE_HAS_WAREHOUSE_OPERATORS',
+    );
 
     const createdOperator = await request(app)
       .post('/admin/operators')
@@ -406,6 +510,15 @@ describe('authentication workflow', () => {
       .delete(`/admin/operators/${operatorId}`)
       .set('Authorization', authorization)
       .expect(200, { deletedId: operatorId });
+    await request(app)
+      .delete(`/admin/operators/${warehouseOperatorId}`)
+      .set('Authorization', authorization)
+      .expect(200, { deletedId: warehouseOperatorId });
+    await request(app)
+      .patch(`/admin/offices/${warehouseOfficeId}`)
+      .set('Authorization', authorization)
+      .send({ isWarehouse: false })
+      .expect(200);
 
     await request(app)
       .patch(`/admin/users/${managedUser.id}/role`)
@@ -418,6 +531,10 @@ describe('authentication workflow', () => {
       .expect(200);
     await request(app)
       .delete(`/admin/offices/${officeId}`)
+      .set('Authorization', authorization)
+      .expect(200);
+    await request(app)
+      .delete(`/admin/offices/${warehouseOfficeId}`)
       .set('Authorization', authorization)
       .expect(200);
   });

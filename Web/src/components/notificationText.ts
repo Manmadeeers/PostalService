@@ -149,6 +149,41 @@ export function notificationText(item: NotificationItem, t: Translate) {
             : t(item.message),
       };
     }
+    case "postal_item_removed_from_flight": {
+      const trackingNumber = payloadString(item, "trackingNumber");
+      return {
+        title: t("Postal item removed from trip"),
+        message: trackingNumber
+          ? t(
+              "Postal item {trackingNumber} is no longer assigned to its previous trip",
+              { trackingNumber },
+            )
+          : t(item.message),
+      };
+    }
+    case "postal_item_in_transit": {
+      const trackingNumber = payloadString(item, "trackingNumber");
+      return {
+        title: t("Postal item is in transit"),
+        message: trackingNumber
+          ? t("Postal item {trackingNumber} departed on its assigned trip", {
+              trackingNumber,
+            })
+          : t(item.message),
+      };
+    }
+    case "postal_item_delivered_by_carrier": {
+      const trackingNumber = payloadString(item, "trackingNumber");
+      return {
+        title: t("Postal item arrived"),
+        message: trackingNumber
+          ? t(
+              "Postal item {trackingNumber} arrived at its destination office",
+              { trackingNumber },
+            )
+          : t(item.message),
+      };
+    }
     default:
       return fallback();
   }

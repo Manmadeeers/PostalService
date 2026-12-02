@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import ExcelJS from 'exceljs';
 import request from 'supertest';
 import AppDataSource from '../src/database/data-source.js';
 import {
   ContractorApplicationSchema,
+  ContractorFlightSchema,
   ContractorSchema,
 } from '../src/database/schemas/contractor.schema.js';
 import { PostOfficeSchema } from '../src/database/schemas/post-office.schema.js';
@@ -21,10 +23,16 @@ import { createScheduleTemplate } from '../src/modules/contractors/schedule-xlsx
 describe('contractor workflow', () => {
   const suffix = randomUUID();
   const password = 'contractor workflow password';
+  const cities = {
+    origin: `Минск-${suffix.slice(0, 8)}`,
+    destination: `Лондон-${suffix.slice(0, 8)}`,
+  };
   const emails = {
     admin: `contractor-admin-${suffix}@example.com`,
     client: `contractor-client-${suffix}@example.com`,
     operator: `contractor-operator-${suffix}@example.com`,
+    warehouseOperator: `contractor-warehouse-${suffix}@example.com`,
+    destinationOperator: `contractor-destination-${suffix}@example.com`,
     contractor: `carrier-${suffix}@example.com`,
   };
   const sentMail: SendMailInput[] = [];
@@ -36,8 +44,10 @@ describe('contractor workflow', () => {
   let applicationId: string;
   let contractorId: string;
   let postalItemId: string;
+  let operatorPostalItemId: string;
   let originOfficeId: string;
   let destinationOfficeId: string;
+  let flightId: string;
 
   beforeAll(async () => {
     if (!AppDataSource.isInitialized) await AppDataSource.initialize();
@@ -48,6 +58,11 @@ describe('contractor workflow', () => {
     if (postalItemId) {
       await AppDataSource.getRepository(PostalItemSchema).delete({
         id: postalItemId,
+      });
+    }
+    if (operatorPostalItemId) {
+      await AppDataSource.getRepository(PostalItemSchema).delete({
+        id: operatorPostalItemId,
       });
     }
     if (contractorId) {
@@ -78,13 +93,14 @@ describe('contractor workflow', () => {
       {
         postIndex: `CM-${suffix.slice(0, 8)}`,
         address: '1 Minsk Street',
-        city: 'Минск',
+        city: cities.origin,
         phone: null,
+        isWarehouse: true,
       },
       {
         postIndex: `CL-${suffix.slice(0, 8)}`,
         address: '1 London Street',
-        city: 'Лондон',
+        city: cities.destination,
         phone: null,
       },
     ]);
@@ -121,6 +137,26 @@ describe('contractor workflow', () => {
         phone: null,
         officeId: originOfficeId,
       },
+      {
+        email: emails.warehouseOperator,
+        passwordHash,
+        emailVerifiedAt: new Date(),
+        role: 'warehouse_operator',
+        fullName: 'Warehouse Operator',
+        address: null,
+        phone: null,
+        officeId: originOfficeId,
+      },
+      {
+        email: emails.destinationOperator,
+        passwordHash,
+        emailVerifiedAt: new Date(),
+        role: 'operator',
+        fullName: 'Destination Operator',
+        address: null,
+        phone: null,
+        officeId: destinationOfficeId,
+      },
     ]);
 
     const app = createApp({
@@ -128,7 +164,13 @@ describe('contractor workflow', () => {
       environment,
       mailService,
     });
-    const schedule = await createScheduleTemplate();
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      (await createScheduleTemplate()) as unknown as ExcelJS.Buffer,
+    );
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
+    workbook.worksheets[0]!.getCell(2, 5).value = cities.destination;
+    const schedule = Buffer.from(await workbook.xlsx.writeBuffer());
     const submitted = await request(app)
       .post('/contractors/applications')
       .field('organizationName', 'International Carrier')
@@ -139,6 +181,12 @@ describe('contractor workflow', () => {
       .field('password', password)
       .field('pricePerKg', '2.50')
       .field('pricePer100Km', '5.00')
+      .field(
+        'routes',
+        JSON.stringify([
+          { originCity: cities.origin, destinationCity: cities.destination },
+        ]),
+      )
       .attach('schedule', schedule, {
         filename: 'schedule.xlsx',
         contentType:
@@ -147,7 +195,7 @@ describe('contractor workflow', () => {
       .expect(201);
     applicationId = submitted.body.application.id as string;
     expect(submitted.body.application.routes).toEqual([
-      { originCity: 'Минск', destinationCity: 'Лондон' },
+      { originCity: cities.origin, destinationCity: cities.destination },
     ]);
 
     const adminToken = await login(app, emails.admin, password);
@@ -203,17 +251,82 @@ describe('contractor workflow', () => {
       reward: '55.00',
       shippingCost: '55.00',
     });
+    expect(created.body.item.warehouseOffice).toMatchObject({
+      id: originOfficeId,
+    });
+    flightId = created.body.item.carrierAssignment.flightId as string;
 
     const operatorToken = await login(app, emails.operator, password);
+    const warehouseOperatorToken = await login(
+      app,
+      emails.warehouseOperator,
+      password,
+    );
+    const destinationOperatorToken = await login(
+      app,
+      emails.destinationOperator,
+      password,
+    );
+    await request(app)
+      .post('/operator/postal-items')
+      .set('Authorization', bearer(warehouseOperatorToken))
+      .send({})
+      .expect(403);
+    const operatorCreated = await request(app)
+      .post('/operator/postal-items')
+      .set('Authorization', bearer(operatorToken))
+      .send({
+        senderEmail: emails.client,
+        itemTypeId: itemType.id,
+        destinationOfficeId,
+        weightGrams: 1000,
+        declaredValue: 5,
+        paymentMethod: 'cash',
+        recipient: {
+          fullName: 'Second London Recipient',
+          address: 'Second London Address',
+        },
+      })
+      .expect(201);
+    operatorPostalItemId = operatorCreated.body.item.id as string;
+    expect(operatorCreated.body.item.carrierAssignment).toMatchObject({
+      contractorId,
+      status: 'awaiting_handover',
+    });
+
     await request(app)
       .patch(`/operator/postal-items/${postalItemId}/status`)
       .set('Authorization', bearer(operatorToken))
       .send({ status: 'accepted' })
       .expect(200);
     await request(app)
+      .patch(`/operator/postal-items/${postalItemId}/status`)
+      .set('Authorization', bearer(operatorToken))
+      .send({ status: 'to_warehouse' })
+      .expect(200);
+    const warehouseAccepted = await request(app)
+      .patch(`/operator/postal-items/${postalItemId}/status`)
+      .set('Authorization', bearer(warehouseOperatorToken))
+      .send({ status: 'at_warehouse' })
+      .expect(200);
+    expect(warehouseAccepted.body.item).toMatchObject({
+      status: { code: 'at_warehouse' },
+      currentOffice: { id: originOfficeId },
+      canHandoffToCarrier: true,
+    });
+    await request(app)
       .post(`/operator/postal-items/${postalItemId}/carrier-handoff`)
       .set('Authorization', bearer(operatorToken))
+      .expect(403);
+    const handedOff = await request(app)
+      .post(`/operator/postal-items/${postalItemId}/carrier-handoff`)
+      .set('Authorization', bearer(warehouseOperatorToken))
       .expect(200);
+    expect(handedOff.body.item).toMatchObject({
+      status: { code: 'handed_to_contractor' },
+      carrierAssignment: { status: 'accepted' },
+      canHandoffToCarrier: false,
+    });
 
     const parcels = await request(app)
       .get('/contractors/postal-items?status=accepted')
@@ -227,6 +340,40 @@ describe('contractor workflow', () => {
         }),
       ]),
     );
+
+    await AppDataSource.getRepository(ContractorFlightSchema).update(
+      { id: flightId },
+      { departureAt: new Date(Date.now() - 2_000) },
+    );
+    const started = await request(app)
+      .post(`/contractors/flights/${flightId}/start`)
+      .set('Authorization', bearer(contractorToken))
+      .expect(200);
+    expect(started.body).toMatchObject({
+      status: 'in_transit',
+      updatedPostalItems: 1,
+    });
+    await AppDataSource.getRepository(ContractorFlightSchema).update(
+      { id: flightId },
+      { arrivalAt: new Date(Date.now() - 1_000) },
+    );
+    const completed = await request(app)
+      .post(`/contractors/flights/${flightId}/complete`)
+      .set('Authorization', bearer(contractorToken))
+      .expect(200);
+    expect(completed.body).toMatchObject({
+      status: 'completed',
+      updatedPostalItems: 1,
+    });
+    const issued = await request(app)
+      .patch(`/operator/postal-items/${postalItemId}/status`)
+      .set('Authorization', bearer(destinationOperatorToken))
+      .send({ status: 'issued' })
+      .expect(200);
+    expect(issued.body.item.status).toMatchObject({
+      code: 'issued',
+      isFinal: true,
+    });
 
     const tariffRequest = await request(app)
       .post('/contractors/tariff-change-requests')

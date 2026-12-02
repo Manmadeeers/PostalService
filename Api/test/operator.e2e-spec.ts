@@ -239,7 +239,7 @@ describe('operator postal item workflow', () => {
         openTasks: 1,
         processedToday: 0,
         incomingItems: 0,
-        readyForPickup: 0,
+        readyItems: 0,
       },
     });
 
@@ -302,45 +302,28 @@ describe('operator postal item workflow', () => {
     expect(accepted.item).toMatchObject({
       status: { code: 'accepted' },
       currentOffice: { id: originOfficeId },
-      allowedTransitions: ['in_transit', 'returned'],
+      allowedTransitions: ['to_warehouse', 'returned'],
     });
 
-    await request(app)
+    const unconfiguredRoute = await request(app)
       .patch(`/operator/postal-items/${postalItemId}/status`)
       .set('Authorization', bearer(originOperatorToken))
-      .send({ status: 'ready_for_pickup' })
-      .expect(409);
+      .send({ status: 'to_warehouse' })
+      .expect(422);
+    expect(unconfiguredRoute.body.code).toBe(
+      'POSTAL_ITEM_ROUTE_NOT_CONFIGURED',
+    );
 
-    await updateStatus(
+    const returned = await updateStatus(
       app,
       originOperatorToken,
       postalItemId,
-      'in_transit',
-      'Dispatched to destination',
+      'returned',
+      'No warehouse and carrier are configured for this legacy route',
     );
-
-    const incoming = await request(app)
-      .get('/operator/postal-items?direction=incoming&status=in_transit')
-      .set('Authorization', bearer(destinationOperatorToken))
-      .expect(200);
-    expect(incoming.body.items).toEqual([
-      expect.objectContaining({
-        id: postalItemId,
-        allowedTransitions: ['ready_for_pickup', 'returned'],
-      }),
-    ]);
-
-    const ready = await updateStatus(
-      app,
-      destinationOperatorToken,
-      postalItemId,
-      'ready_for_pickup',
-      'Received at destination',
-    );
-    expect(ready.item).toMatchObject({
-      status: { code: 'ready_for_pickup' },
-      currentOffice: { id: destinationOfficeId },
-      allowedTransitions: ['collected'],
+    expect(returned.item).toMatchObject({
+      status: { code: 'returned', isFinal: true },
+      allowedTransitions: [],
     });
 
     const originView = await request(app)
@@ -358,38 +341,21 @@ describe('operator postal item workflow', () => {
       .set('Authorization', bearer(destinationOperatorToken))
       .expect(200);
     expect(destinationReadyDashboard.body.summary).toMatchObject({
-      openTasks: 1,
-      readyForPickup: 1,
+      openTasks: 0,
+      readyItems: 0,
     });
     await request(app)
       .patch(`/operator/postal-items/${postalItemId}/status`)
       .set('Authorization', bearer(originOperatorToken))
-      .send({ status: 'collected' })
-      .expect(403);
+      .send({ status: 'returned', comment: 'Already returned' })
+      .expect(409);
 
-    const collected = await updateStatus(
-      app,
-      destinationOperatorToken,
-      postalItemId,
-      'collected',
-      'Handed to recipient',
-    );
-    expect(collected.item).toMatchObject({
-      status: { code: 'collected', isFinal: true },
-      allowedTransitions: [],
-    });
-    expect(collected.history).toHaveLength(5);
+    expect(returned.history).toHaveLength(3);
     expect(
       await AppDataSource.getRepository(PostalItemEventSchema).countBy({
         postalItemId,
       }),
-    ).toBe(5);
-
-    await request(app)
-      .patch(`/operator/postal-items/${postalItemId}/status`)
-      .set('Authorization', bearer(destinationOperatorToken))
-      .send({ status: 'collected' })
-      .expect(409);
+    ).toBe(3);
 
     const originDashboard = await request(app)
       .get('/operator/dashboard')
@@ -400,14 +366,14 @@ describe('operator postal item workflow', () => {
       .get('/operator/dashboard')
       .set('Authorization', bearer(destinationOperatorToken))
       .expect(200);
-    expect(destinationDashboard.body.summary.processedToday).toBe(2);
+    expect(destinationDashboard.body.summary.processedToday).toBe(0);
 
-    expect(sentMail).toHaveLength(8);
+    expect(sentMail).toHaveLength(4);
     expect(new Set(sentMail.map((message) => message.to))).toEqual(
       new Set([emails.sender, emails.recipient]),
     );
     expect(sentMail.at(-1)?.text).toContain(trackingNumber);
-    expect(sentMail.at(-1)?.text).toContain('Collected');
+    expect(sentMail.at(-1)?.text).toContain('Returned');
 
     await request(app)
       .delete(`/admin/users/${originOperatorId}`)

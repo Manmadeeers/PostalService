@@ -1,9 +1,12 @@
 export const POSTAL_ITEM_STATUSES = [
   "created",
   "accepted",
+  "to_warehouse",
+  "at_warehouse",
+  "handed_to_contractor",
   "in_transit",
-  "ready_for_pickup",
-  "collected",
+  "delivered_to_office",
+  "issued",
   "cancelled",
   "rejected",
   "returned",
@@ -78,6 +81,7 @@ export interface PostalItem {
   recipient: PostalItemParty;
   originOffice: PostalItemOffice;
   destinationOffice: PostalItemOffice;
+  warehouseOffice: PostalItemOffice | null;
   currentOffice: PostalItemOffice;
   carrierAssignment: CarrierAssignment | null;
   createdAt: string;
@@ -121,6 +125,7 @@ export interface PublicTracking {
   status: PostalItemStatus;
   originOffice: { postIndex: string };
   destinationOffice: { postIndex: string };
+  warehouseOffice: { postIndex: string } | null;
   currentOffice: { postIndex: string };
   createdAt: string;
   updatedAt: string;
@@ -131,9 +136,12 @@ export function statusLabel(code: PostalItemStatusCode): string {
   const labels: Record<PostalItemStatusCode, string> = {
     created: "Created",
     accepted: "Accepted",
+    to_warehouse: "In transit to warehouse",
+    at_warehouse: "At warehouse",
+    handed_to_contractor: "Handed to contractor",
     in_transit: "In transit",
-    ready_for_pickup: "Ready for pickup",
-    collected: "Collected",
+    delivered_to_office: "Delivered to post office",
+    issued: "Issued",
     cancelled: "Cancelled",
     rejected: "Rejected",
     returned: "Returned",
@@ -144,13 +152,16 @@ export function statusLabel(code: PostalItemStatusCode): string {
 export function statusTone(
   code: PostalItemStatusCode,
 ): "info" | "progress" | "success" | "danger" | "warning" {
-  if (code === "collected") return "success";
+  if (code === "issued") return "success";
   if (code === "cancelled" || code === "rejected") return "danger";
   if (code === "returned") return "warning";
   if (
     code === "accepted" ||
+    code === "to_warehouse" ||
+    code === "at_warehouse" ||
+    code === "handed_to_contractor" ||
     code === "in_transit" ||
-    code === "ready_for_pickup"
+    code === "delivered_to_office"
   ) {
     return "progress";
   }

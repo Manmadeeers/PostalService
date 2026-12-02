@@ -12,6 +12,7 @@ import {
 } from '../../database/schemas/postal-item.schema.js';
 import { AppError } from '../../lib/app-error.js';
 import type { RequestUser } from '../auth/auth.types.js';
+import type { OperatorRole } from '../../database/schemas/user.schema.js';
 import type { MailService } from '../mail/mail.service.js';
 import {
   canOperatorTransitionPostalItemStatus,
@@ -26,11 +27,20 @@ import {
   ContractorSchema,
   NotificationSchema,
 } from '../../database/schemas/contractor.schema.js';
+import { ContractorAssignmentService } from '../contractors/assignment.service.js';
 
 const DESTINATION_VISIBLE_STATUSES: readonly PostalItemStatusCode[] = [
   'in_transit',
-  'ready_for_pickup',
-  'collected',
+  'delivered_to_office',
+  'issued',
+  'returned',
+];
+
+const WAREHOUSE_VISIBLE_STATUSES: readonly PostalItemStatusCode[] = [
+  'to_warehouse',
+  'at_warehouse',
+  'handed_to_contractor',
+  'in_transit',
   'returned',
 ];
 
@@ -62,6 +72,9 @@ interface OperatorPostalItemRow {
   destinationOfficeId: string;
   destinationPostIndex: string;
   destinationAddress: string;
+  warehouseOfficeId: string | null;
+  warehousePostIndex: string | null;
+  warehouseAddress: string | null;
   currentOfficeId: string;
   currentPostIndex: string;
   currentOfficeAddress: string;
@@ -103,12 +116,14 @@ interface StatusNotification {
 }
 
 export class OperatorService {
+  private readonly assignments = new ContractorAssignmentService();
   constructor(
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
   ) {}
 
   async dashboard(operator: RequestUser) {
+    await this.synchronizeCarrierAssignments();
     const officeId = this.requireOffice(operator);
     const office = await this.dataSource
       .getRepository(PostOfficeSchema)
@@ -125,41 +140,59 @@ export class OperatorService {
       this.dataSource
         .getRepository(PostalItemSchema)
         .createQueryBuilder('item'),
-      officeId,
+      operator,
     );
-    const openTasks = await this.dataSource
+    const openTasksQuery = this.dataSource
       .getRepository(PostalItemSchema)
-      .createQueryBuilder('item')
-      .where(
+      .createQueryBuilder('item');
+    if (operator.role === 'warehouse_operator') {
+      openTasksQuery.where('item.warehouseOfficeId = :officeId', { officeId });
+      openTasksQuery.andWhere(
+        'item.currentStatusCode IN (:...warehouseTaskStatuses)',
+        { warehouseTaskStatuses: ['to_warehouse', 'at_warehouse'] },
+      );
+    } else {
+      openTasksQuery.where(
         `(
           (item.currentStatusCode = 'created' AND item.originOfficeId = :officeId)
-          OR (item.currentStatusCode = 'accepted' AND item.currentOfficeId = :officeId)
+          OR (item.currentStatusCode = 'accepted' AND item.originOfficeId = :officeId)
           OR (
-            item.currentStatusCode = 'in_transit'
-            AND (
-              item.currentOfficeId = :officeId
-              OR item.destinationOfficeId = :officeId
-            )
-          )
-          OR (
-            item.currentStatusCode = 'ready_for_pickup'
-            AND item.currentOfficeId = :officeId
+            item.currentStatusCode = 'delivered_to_office'
             AND item.destinationOfficeId = :officeId
           )
         )`,
         { officeId },
-      )
-      .getCount();
+      );
+    }
+    const openTasks = await openTasksQuery.getCount();
     const incomingItems = await visibleItems
       .clone()
-      .andWhere('item.destinationOfficeId = :officeId', { officeId })
-      .andWhere('item.currentStatusCode = :status', { status: 'in_transit' })
-      .getCount();
-    const readyForPickup = await visibleItems
-      .clone()
-      .andWhere('item.destinationOfficeId = :officeId', { officeId })
+      .andWhere(
+        operator.role === 'warehouse_operator'
+          ? 'item.warehouseOfficeId = :officeId'
+          : 'item.destinationOfficeId = :officeId',
+        { officeId },
+      )
       .andWhere('item.currentStatusCode = :status', {
-        status: 'ready_for_pickup',
+        status:
+          operator.role === 'warehouse_operator'
+            ? 'to_warehouse'
+            : 'in_transit',
+      })
+      .getCount();
+    const readyItems = await visibleItems
+      .clone()
+      .andWhere(
+        operator.role === 'warehouse_operator'
+          ? 'item.warehouseOfficeId = :officeId'
+          : 'item.destinationOfficeId = :officeId',
+        { officeId },
+      )
+      .andWhere('item.currentStatusCode = :status', {
+        status:
+          operator.role === 'warehouse_operator'
+            ? 'at_warehouse'
+            : 'delivered_to_office',
       })
       .getCount();
     const startOfToday = new Date();
@@ -187,26 +220,43 @@ export class OperatorService {
         openTasks,
         processedToday,
         incomingItems,
-        readyForPickup,
+        readyItems,
       },
     };
   }
 
   async list(operator: RequestUser, filters: OperatorPostalItemListQuery) {
+    await this.synchronizeCarrierAssignments();
     const officeId = this.requireOffice(operator);
-    const query = this.applyOfficeVisibility(this.createItemQuery(), officeId);
+    const query = this.applyOfficeVisibility(this.createItemQuery(), operator);
 
     if (filters.direction === 'current') {
       query.andWhere('item.currentOfficeId = :officeId', { officeId });
     } else if (filters.direction === 'incoming') {
-      query
-        .andWhere('item.destinationOfficeId = :officeId', { officeId })
-        .andWhere(
-          'item.currentStatusCode IN (:...destinationVisibleStatuses)',
-          { destinationVisibleStatuses: DESTINATION_VISIBLE_STATUSES },
-        );
+      if (operator.role === 'warehouse_operator') {
+        query
+          .andWhere('item.warehouseOfficeId = :officeId', { officeId })
+          .andWhere('item.currentStatusCode = :incomingStatus', {
+            incomingStatus: 'to_warehouse',
+          });
+      } else {
+        query
+          .andWhere('item.destinationOfficeId = :officeId', { officeId })
+          .andWhere(
+            'item.currentStatusCode IN (:...destinationVisibleStatuses)',
+            { destinationVisibleStatuses: DESTINATION_VISIBLE_STATUSES },
+          );
+      }
     } else if (filters.direction === 'outgoing') {
-      query.andWhere('item.originOfficeId = :officeId', { officeId });
+      if (operator.role === 'warehouse_operator') {
+        query
+          .andWhere('item.warehouseOfficeId = :officeId', { officeId })
+          .andWhere('item.currentStatusCode IN (:...warehouseOutgoing)', {
+            warehouseOutgoing: ['handed_to_contractor', 'in_transit'],
+          });
+      } else {
+        query.andWhere('item.originOfficeId = :officeId', { officeId });
+      }
     }
 
     if (filters.status) {
@@ -240,7 +290,7 @@ export class OperatorService {
       .getRawMany<OperatorPostalItemRow>();
 
     return {
-      items: rows.map((row) => this.toOperatorItem(row, officeId)),
+      items: rows.map((row) => this.toOperatorItem(row, operator)),
       pagination: {
         page: filters.page,
         limit: filters.limit,
@@ -251,17 +301,18 @@ export class OperatorService {
   }
 
   async get(operator: RequestUser, itemId: string) {
-    const officeId = this.requireOffice(operator);
+    await this.synchronizeCarrierAssignments();
+    this.requireOffice(operator);
     const row = await this.applyOfficeVisibility(
       this.createItemQuery().where('item.id = :itemId', { itemId }),
-      officeId,
+      operator,
     ).getRawOne<OperatorPostalItemRow>();
     if (!row) {
       throw this.itemNotFound();
     }
 
     return {
-      item: this.toOperatorItem(row, officeId),
+      item: this.toOperatorItem(row, operator),
       history: await this.getHistory(itemId),
     };
   }
@@ -273,19 +324,20 @@ export class OperatorService {
   ) {
     const officeId = this.requireOffice(operator);
     const notification = await this.dataSource.transaction(async (manager) => {
-      const item = await manager
+      let item = await manager
         .getRepository(PostalItemSchema)
         .createQueryBuilder('item')
         .setLock('pessimistic_write')
         .where('item.id = :itemId', { itemId })
         .getOne();
-      if (!item || !this.isVisibleAtOffice(item, officeId)) {
+      if (!item || !this.isVisibleAtOffice(item, operator)) {
         throw this.itemNotFound();
       }
       if (
         !canOperatorTransitionPostalItemStatus(
           item.currentStatusCode,
           input.status,
+          operator.role as OperatorRole,
         )
       ) {
         throw new AppError(
@@ -294,14 +346,27 @@ export class OperatorService {
           'INVALID_POSTAL_ITEM_STATUS_TRANSITION',
         );
       }
-      if (item.contractorId && input.status === 'in_transit') {
-        throw new AppError(
-          409,
-          'A carrier-assigned item enters transit when its flight starts',
-          'CARRIER_FLIGHT_MUST_START_ITEM',
+      if (
+        operator.role === 'operator' &&
+        item.currentStatusCode === 'accepted' &&
+        input.status === 'to_warehouse' &&
+        !this.hasCarrierAssignment(item)
+      ) {
+        item = await this.assignments.assignNewPostalItem(
+          manager,
+          item,
+          true,
+          false,
         );
+        if (!this.hasCarrierAssignment(item)) {
+          throw new AppError(
+            422,
+            'The origin and destination offices must have cities configured before this item can be sent to a warehouse',
+            'POSTAL_ITEM_ROUTE_NOT_CONFIGURED',
+          );
+        }
       }
-      if (!this.canApplyAtOffice(item, officeId, input.status)) {
+      if (!this.canApplyAtOffice(item, operator, input.status)) {
         throw new AppError(
           403,
           'This status transition must be performed at another post office',
@@ -330,11 +395,15 @@ export class OperatorService {
         );
       }
 
+      const currentOfficeId =
+        operator.role === 'warehouse_operator' || input.status === 'issued'
+          ? officeId
+          : item.currentOfficeId;
       await manager.getRepository(PostalItemSchema).update(
         { id: item.id },
         {
           currentStatusCode: input.status,
-          currentOfficeId: officeId,
+          currentOfficeId,
           updatedAt: new Date(),
         },
       );
@@ -364,18 +433,26 @@ export class OperatorService {
 
   async handoffToCarrier(operator: RequestUser, itemId: string) {
     const officeId = this.requireOffice(operator);
-    await this.dataSource.transaction(async (manager) => {
+    if (operator.role !== 'warehouse_operator') {
+      throw new AppError(
+        403,
+        'Only a warehouse operator can hand an item to a contractor',
+        'WAREHOUSE_OPERATOR_REQUIRED',
+      );
+    }
+    const action = await this.dataSource.transaction(async (manager) => {
       const item = await manager
         .getRepository(PostalItemSchema)
         .createQueryBuilder('item')
         .setLock('pessimistic_write')
         .where('item.id = :itemId', { itemId })
         .getOne();
-      if (!item || item.originOfficeId !== officeId) throw this.itemNotFound();
-      if (item.currentStatusCode !== 'accepted') {
+      if (!item || item.warehouseOfficeId !== officeId)
+        throw this.itemNotFound();
+      if (item.currentStatusCode !== 'at_warehouse') {
         throw new AppError(
           409,
-          'Only an accepted postal item can be handed to a carrier',
+          'Only a postal item accepted at the warehouse can be handed to a contractor',
           'POSTAL_ITEM_NOT_READY_FOR_CARRIER',
         );
       }
@@ -401,11 +478,13 @@ export class OperatorService {
         flight.status !== 'scheduled' ||
         flight.departureAt.getTime() <= Date.now()
       ) {
-        throw new AppError(
-          409,
-          'The assigned flight is no longer available',
-          'ASSIGNED_FLIGHT_UNAVAILABLE',
+        const replacement = await this.assignments.reassignExistingPostalItem(
+          manager,
+          item,
+          true,
+          false,
         );
+        return replacement.assigned ? 'reassigned' : 'unassigned';
       }
       const occupiedRow = await manager
         .getRepository(PostalItemSchema)
@@ -422,20 +501,30 @@ export class OperatorService {
         Number(occupiedRow?.weight ?? 0) + item.weightGrams >
         flight.maxWeightGrams
       ) {
-        throw new AppError(
-          409,
-          'The assigned flight has insufficient free capacity',
-          'FLIGHT_CAPACITY_EXCEEDED',
+        const replacement = await this.assignments.reassignExistingPostalItem(
+          manager,
+          item,
+          true,
+          false,
         );
+        return replacement.assigned ? 'reassigned' : 'unassigned';
       }
       await manager.getRepository(PostalItemSchema).update(
         { id: item.id },
         {
           carrierStatus: 'accepted',
+          currentStatusCode: 'handed_to_contractor',
           carrierAcceptedAt: new Date(),
           updatedAt: new Date(),
         },
       );
+      await manager.getRepository(PostalItemEventSchema).save({
+        postalItemId: item.id,
+        statusCode: 'handed_to_contractor',
+        officeId,
+        actorUserId: operator.id,
+        comment: `Handed to contractor for flight ${flight.flightNumber}`,
+      });
       const contractor = await manager
         .getRepository(ContractorSchema)
         .findOneByOrFail({ id: item.contractorId });
@@ -452,8 +541,9 @@ export class OperatorService {
         },
         readAt: null,
       });
+      return 'handed_off';
     });
-    return this.get(operator, itemId);
+    return { ...(await this.get(operator, itemId)), action };
   }
 
   private createItemQuery(): SelectQueryBuilder<PostalItem> {
@@ -485,6 +575,11 @@ export class OperatorService {
         'post_offices',
         'destinationOffice',
         'destinationOffice.id = item.destination_office_id',
+      )
+      .leftJoin(
+        'post_offices',
+        'warehouseOffice',
+        'warehouseOffice.id = item.warehouse_office_id',
       )
       .innerJoin(
         'post_offices',
@@ -518,6 +613,9 @@ export class OperatorService {
       .addSelect('item.destinationOfficeId', 'destinationOfficeId')
       .addSelect('destinationOffice.post_index', 'destinationPostIndex')
       .addSelect('destinationOffice.address', 'destinationAddress')
+      .addSelect('item.warehouseOfficeId', 'warehouseOfficeId')
+      .addSelect('warehouseOffice.post_index', 'warehousePostIndex')
+      .addSelect('warehouseOffice.address', 'warehouseAddress')
       .addSelect('item.currentOfficeId', 'currentOfficeId')
       .addSelect('currentOffice.post_index', 'currentPostIndex')
       .addSelect('currentOffice.address', 'currentOfficeAddress')
@@ -538,12 +636,24 @@ export class OperatorService {
 
   private applyOfficeVisibility<T extends SelectQueryBuilder<PostalItem>>(
     query: T,
-    officeId: string,
+    operator: RequestUser,
   ): T {
+    const officeId = this.requireOffice(operator);
+    if (operator.role === 'warehouse_operator') {
+      return query.andWhere(
+        `(
+          item.warehouseOfficeId = :officeId
+          AND item.currentStatusCode IN (:...warehouseVisibleStatuses)
+        )`,
+        {
+          officeId,
+          warehouseVisibleStatuses: WAREHOUSE_VISIBLE_STATUSES,
+        },
+      );
+    }
     return query.andWhere(
       `(
-        item.currentOfficeId = :officeId
-        OR item.originOfficeId = :officeId
+        item.originOfficeId = :officeId
         OR (
           item.destinationOfficeId = :officeId
           AND item.currentStatusCode IN (:...destinationVisibleStatuses)
@@ -553,9 +663,15 @@ export class OperatorService {
     );
   }
 
-  private isVisibleAtOffice(item: PostalItem, officeId: string): boolean {
+  private isVisibleAtOffice(item: PostalItem, operator: RequestUser): boolean {
+    const officeId = this.requireOffice(operator);
+    if (operator.role === 'warehouse_operator') {
+      return (
+        item.warehouseOfficeId === officeId &&
+        WAREHOUSE_VISIBLE_STATUSES.includes(item.currentStatusCode)
+      );
+    }
     return (
-      item.currentOfficeId === officeId ||
       item.originOfficeId === officeId ||
       (item.destinationOfficeId === officeId &&
         DESTINATION_VISIBLE_STATUSES.includes(item.currentStatusCode))
@@ -564,31 +680,46 @@ export class OperatorService {
 
   private canApplyAtOffice(
     item: PostalItem,
-    officeId: string,
+    operator: RequestUser,
     nextStatus: PostalItemStatusCode,
   ): boolean {
+    const officeId = this.requireOffice(operator);
+    if (operator.role === 'warehouse_operator') {
+      if (item.warehouseOfficeId !== officeId) return false;
+      if (item.currentStatusCode === 'to_warehouse') {
+        return nextStatus === 'at_warehouse' || nextStatus === 'returned';
+      }
+      if (item.currentStatusCode === 'at_warehouse') {
+        return nextStatus === 'returned';
+      }
+      return false;
+    }
     if (item.currentStatusCode === 'created') {
       return item.originOfficeId === officeId;
     }
     if (item.currentStatusCode === 'accepted') {
-      return item.currentOfficeId === officeId;
-    }
-    if (item.currentStatusCode === 'in_transit') {
-      if (nextStatus === 'ready_for_pickup') {
-        return item.destinationOfficeId === officeId;
+      if (item.originOfficeId !== officeId) return false;
+      if (nextStatus === 'to_warehouse') {
+        return true;
       }
-      return (
-        item.currentOfficeId === officeId ||
-        item.destinationOfficeId === officeId
-      );
+      return nextStatus === 'returned';
     }
-    if (item.currentStatusCode === 'ready_for_pickup') {
+    if (item.currentStatusCode === 'delivered_to_office') {
       return (
         item.destinationOfficeId === officeId &&
         item.currentOfficeId === officeId
       );
     }
     return false;
+  }
+
+  private hasCarrierAssignment(item: PostalItem): boolean {
+    return Boolean(
+      item.warehouseOfficeId &&
+      item.contractorId &&
+      item.contractorFlightId &&
+      item.carrierStatus === 'awaiting_handover',
+    );
   }
 
   private async getHistory(itemId: string) {
@@ -644,7 +775,8 @@ export class OperatorService {
     }));
   }
 
-  private toOperatorItem(row: OperatorPostalItemRow, officeId: string) {
+  private toOperatorItem(row: OperatorPostalItemRow, operator: RequestUser) {
+    const officeId = this.requireOffice(operator);
     const itemForAccess: PostalItem = {
       id: row.id,
       trackingNumber: row.trackingNumber,
@@ -664,6 +796,7 @@ export class OperatorService {
       paymentMethod: row.paymentMethod,
       originOfficeId: row.originOfficeId,
       destinationOfficeId: row.destinationOfficeId,
+      warehouseOfficeId: row.warehouseOfficeId,
       currentOfficeId: row.currentOfficeId,
       currentStatusCode: row.currentStatusCode,
       contractorId: row.contractorId,
@@ -676,7 +809,6 @@ export class OperatorService {
       createdAt: new Date(row.createdAt),
       updatedAt: new Date(row.updatedAt),
     };
-
     return {
       id: row.id,
       trackingNumber: row.trackingNumber,
@@ -692,8 +824,9 @@ export class OperatorService {
       },
       allowedTransitions: getOperatorPostalItemTransitions(
         row.currentStatusCode,
+        operator.role as OperatorRole,
       ).filter((status) =>
-        this.canApplyAtOffice(itemForAccess, officeId, status),
+        this.canApplyAtOffice(itemForAccess, operator, status),
       ),
       weightGrams: Number(row.weightGrams),
       declaredValue: row.declaredValue,
@@ -722,6 +855,13 @@ export class OperatorService {
         postIndex: row.destinationPostIndex,
         address: row.destinationAddress,
       },
+      warehouseOffice: row.warehouseOfficeId
+        ? {
+            id: row.warehouseOfficeId,
+            postIndex: row.warehousePostIndex,
+            address: row.warehouseAddress,
+          }
+        : null,
       currentOffice: {
         id: row.currentOfficeId,
         postIndex: row.currentPostIndex,
@@ -750,6 +890,11 @@ export class OperatorService {
               : null,
           }
         : null,
+      canHandoffToCarrier:
+        operator.role === 'warehouse_operator' &&
+        row.currentStatusCode === 'at_warehouse' &&
+        row.warehouseOfficeId === officeId &&
+        row.carrierStatus === 'awaiting_handover',
       createdAt: toIsoString(row.createdAt),
       updatedAt: toIsoString(row.updatedAt),
     };
@@ -790,6 +935,12 @@ export class OperatorService {
       );
     }
     return operator.officeId;
+  }
+
+  private async synchronizeCarrierAssignments(): Promise<void> {
+    await this.dataSource.transaction((manager) =>
+      this.assignments.reassignMissedPostalItems(manager),
+    );
   }
 
   private itemNotFound() {

@@ -4,6 +4,7 @@ import { PostalItemEventSchema } from '../../database/schemas/postal-item-event.
 import { PostalItemSchema } from '../../database/schemas/postal-item.schema.js';
 import {
   UserSchema,
+  isOperatorRole,
   type User,
   type UserRole,
 } from '../../database/schemas/user.schema.js';
@@ -119,12 +120,16 @@ export class AdminUsersService {
       if (user.role === 'admin' && role !== 'admin') {
         await this.assertAnotherAdminExists(manager, user.id);
       }
+      let officeId = isOperatorRole(role) ? user.officeId : null;
+      if (role === 'warehouse_operator' && officeId) {
+        const office = await manager
+          .getRepository(PostOfficeSchema)
+          .findOneBy({ id: officeId });
+        if (!office?.isWarehouse) officeId = null;
+      }
       await manager
         .getRepository(UserSchema)
-        .update(
-          { id: user.id },
-          { role, officeId: role === 'operator' ? user.officeId : null },
-        );
+        .update({ id: user.id }, { role, officeId });
     });
     return this.findOne(userId);
   }
@@ -137,20 +142,27 @@ export class AdminUsersService {
       .getRepository(UserSchema)
       .findOneBy({ id: userId });
     if (!user) throw this.userNotFound();
-    if (user.role !== 'operator') {
+    if (!isOperatorRole(user.role)) {
       throw new AppError(
         400,
-        'Only operators can be assigned to post offices',
+        'Only operators can be assigned to post offices or warehouses',
         'OFFICE_REQUIRES_OPERATOR',
       );
     }
-    if (
-      officeId &&
-      !(await this.dataSource
+    if (officeId) {
+      const office = await this.dataSource
         .getRepository(PostOfficeSchema)
-        .existsBy({ id: officeId }))
-    ) {
-      throw new AppError(404, 'Post office not found', 'OFFICE_NOT_FOUND');
+        .findOneBy({ id: officeId });
+      if (!office) {
+        throw new AppError(404, 'Post office not found', 'OFFICE_NOT_FOUND');
+      }
+      if (user.role === 'warehouse_operator' && !office.isWarehouse) {
+        throw new AppError(
+          400,
+          'Warehouse operators can only be assigned to warehouse-enabled post offices',
+          'WAREHOUSE_OPERATOR_REQUIRES_WAREHOUSE',
+        );
+      }
     }
     await this.dataSource
       .getRepository(UserSchema)
@@ -161,11 +173,16 @@ export class AdminUsersService {
   async delete(
     actorId: string,
     userId: string,
-    expectedRole?: UserRole,
+    expectedRole?: UserRole | UserRole[],
   ): Promise<{ deletedId: string }> {
     await this.dataSource.transaction(async (manager) => {
       const user = await this.lockUser(manager, userId);
-      if (expectedRole && user.role !== expectedRole) {
+      if (
+        expectedRole &&
+        !(Array.isArray(expectedRole)
+          ? expectedRole.includes(user.role)
+          : user.role === expectedRole)
+      ) {
         throw new AppError(404, 'Operator not found', 'OPERATOR_NOT_FOUND');
       }
       if (user.id === actorId) {

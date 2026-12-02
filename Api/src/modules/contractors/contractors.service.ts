@@ -70,12 +70,32 @@ export class ContractorsService {
       );
     }
     const scheduleRows = await parseScheduleWorkbook(file.buffer);
-    const routes = uniqueRoutes(
+    const scheduleRoutes = uniqueRoutes(
       scheduleRows.map(({ originCity, destinationCity }) => ({
         originCity,
         destinationCity,
       })),
     );
+    const routes = uniqueRoutes(input.routes);
+    const declared = new Set(
+      routes.map((route) => routeKey(route.originCity, route.destinationCity)),
+    );
+    const scheduled = new Set(
+      scheduleRoutes.map((route) =>
+        routeKey(route.originCity, route.destinationCity),
+      ),
+    );
+    if (
+      [...declared].some((route) => !scheduled.has(route)) ||
+      [...scheduled].some((route) => !declared.has(route))
+    ) {
+      throw new AppError(
+        422,
+        'Declared routes must match the routes in the schedule',
+        'SCHEDULE_ROUTES_MISMATCH',
+        { declared: routes, scheduled: scheduleRoutes },
+      );
+    }
     const passwordHash = await hashPassword(input.password);
     try {
       const application = await this.dataSource.transaction(async (manager) => {
@@ -363,6 +383,9 @@ export class ContractorsService {
 
   async listParcels(userId: string, filters: ContractorParcelListQuery) {
     const contractor = await this.requireContractor(userId);
+    await this.dataSource.transaction((manager) =>
+      this.assignments.reassignMissedPostalItems(manager, contractor.id),
+    );
     const query = this.dataSource
       .getRepository(PostalItemSchema)
       .createQueryBuilder('item')
@@ -408,7 +431,29 @@ export class ContractorsService {
       .skip((filters.page - 1) * filters.limit)
       .take(filters.limit)
       .getRawMany();
-    return paginated(items.map(normalizeRawDates), filters, total, 'items');
+    const flightOptions = await this.dataSource
+      .getRepository(ContractorFlightSchema)
+      .createQueryBuilder('flight')
+      .innerJoin(
+        'postal_items',
+        'item',
+        'item.contractor_flight_id = flight.id',
+      )
+      .select('flight.id', 'id')
+      .addSelect('flight.flight_number', 'flightNumber')
+      .addSelect('flight.origin_city', 'originCity')
+      .addSelect('flight.destination_city', 'destinationCity')
+      .addSelect('flight.departure_at', 'departureAt')
+      .where('flight.contractor_id = :contractorId', {
+        contractorId: contractor.id,
+      })
+      .distinct(true)
+      .orderBy('flight.departure_at', 'DESC')
+      .getRawMany();
+    return {
+      ...paginated(items.map(normalizeRawDates), filters, total, 'items'),
+      flightOptions: flightOptions.map(normalizeRawDates),
+    };
   }
 
   async listFlights(userId: string, filters: ContractorFlightListQuery) {
@@ -416,7 +461,9 @@ export class ContractorsService {
     await this.dataSource.transaction((manager) =>
       this.assignments.ensureUpcomingFlights(manager, contractor.id),
     );
-    await this.reassignMissedParcels(contractor.id);
+    await this.dataSource.transaction((manager) =>
+      this.assignments.reassignMissedPostalItems(manager, contractor.id),
+    );
     const now = new Date();
     const end = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1),
@@ -470,7 +517,9 @@ export class ContractorsService {
         occupiedWeightGrams: occupied,
         freeWeightGrams: Number(row.maxWeightGrams) - occupied,
         parcelCount: Number(row.parcelCount),
-        arrivalMonth: String(row.arrivalAt).slice(0, 7),
+        arrivalMonth: new Date(row.arrivalAt as string | Date)
+          .toISOString()
+          .slice(0, 7),
       };
     });
     return paginated(flights, filters, total, 'flights');
@@ -545,7 +594,8 @@ export class ContractorsService {
     id: string,
     input: TariffDecisionInput,
   ) {
-    return this.dataSource.transaction(async (manager) => {
+    let email: { to: string; subject: string; text: string } | null = null;
+    const result = await this.dataSource.transaction(async (manager) => {
       const request = await manager
         .getRepository(TariffChangeRequestSchema)
         .createQueryBuilder('request')
@@ -612,8 +662,18 @@ export class ContractorsService {
         },
         readAt: null,
       });
+      const contractorUser = await manager
+        .getRepository(UserSchema)
+        .findOneByOrFail({ id: contractor.userId });
+      email = {
+        to: contractorUser.email,
+        subject: `Tariff change ${status}`,
+        text: input.comment ?? `Your tariff change request was ${status}.`,
+      };
       return { requestId: id, status };
     });
+    if (email) await this.sendMailSafely(email);
+    return result;
   }
 
   async updateFlight(
@@ -729,8 +789,14 @@ export class ContractorsService {
       const items = await manager
         .getRepository(PostalItemSchema)
         .findBy({ contractorFlightId: flightId });
-      for (const item of items)
-        await this.assignments.assignNewPostalItem(manager, item, true, true);
+      for (const item of items) {
+        await this.assignments.reassignExistingPostalItem(
+          manager,
+          item,
+          item.currentStatusCode !== 'created',
+          true,
+        );
+      }
       await this.notifyAdmins(
         manager,
         'flight_cancelled',
@@ -749,10 +815,12 @@ export class ContractorsService {
   async replaceSchedule(userId: string, file: UploadedSchedule) {
     const rows = await parseScheduleWorkbook(file.buffer);
     const contractor = await this.requireContractor(userId);
-    const routes = await this.dataSource
-      .getRepository(ContractorRouteSchema)
-      .findBy({ contractorId: contractor.id });
-    this.validateScheduleRoutes(rows, routes);
+    const routes = uniqueRoutes(
+      rows.map(({ originCity, destinationCity }) => ({
+        originCity,
+        destinationCity,
+      })),
+    );
     const generated = await this.dataSource.transaction(async (manager) => {
       const started = await manager
         .getRepository(ContractorFlightSchema)
@@ -782,6 +850,14 @@ export class ContractorsService {
       await manager
         .getRepository(RegularFlightTemplateSchema)
         .delete({ contractorId: contractor.id });
+      await manager
+        .getRepository(ContractorRouteSchema)
+        .delete({ contractorId: contractor.id });
+      await manager
+        .getRepository(ContractorRouteSchema)
+        .save(
+          routes.map((route) => ({ contractorId: contractor.id, ...route })),
+        );
       const templates = await manager
         .getRepository(RegularFlightTemplateSchema)
         .save(rows.map((row) => ({ contractorId: contractor.id, ...row })));
@@ -791,8 +867,16 @@ export class ContractorsService {
         templates,
         new Date(),
       );
-      for (const item of items)
-        await this.assignments.assignNewPostalItem(manager, item, true, true);
+      let unassignedParcels = 0;
+      for (const item of items) {
+        const reassigned = await this.assignments.reassignExistingPostalItem(
+          manager,
+          item,
+          item.currentStatusCode !== 'created',
+          true,
+        );
+        if (!reassigned.assigned) unassignedParcels += 1;
+      }
       await this.notifyAdmins(
         manager,
         'schedule_replaced',
@@ -808,6 +892,7 @@ export class ContractorsService {
         templates: templates.length,
         flights: flights.length,
         unchangedStartedFlights: started,
+        unassignedParcels,
       };
     });
     return generated;
@@ -868,44 +953,12 @@ export class ContractorsService {
             carrierStatus: 'awaiting_handover',
           });
         for (const item of missedItems) {
-          try {
-            await this.assignments.assignNewPostalItem(
-              manager,
-              item,
-              item.clientShippingCost !== null,
-              false,
-            );
-          } catch (error) {
-            if (
-              error instanceof AppError &&
-              error.code === 'NO_SUITABLE_CARRIER_FLIGHT'
-            ) {
-              await manager.getRepository(PostalItemSchema).update(
-                { id: item.id },
-                {
-                  contractorId: null,
-                  contractorFlightId: null,
-                  carrierStatus: null,
-                  carrierReward: null,
-                  estimatedDeliveryAt: null,
-                  updatedAt: new Date(),
-                },
-              );
-              await manager.getRepository(NotificationSchema).save({
-                recipientUserId: item.senderId,
-                type: 'carrier_assignment_unavailable',
-                title: 'Carrier assignment unavailable',
-                message: `No replacement flight is currently available for ${item.trackingNumber}`,
-                payload: {
-                  postalItemId: item.id,
-                  trackingNumber: item.trackingNumber,
-                },
-                readAt: null,
-              });
-              continue;
-            }
-            throw error;
-          }
+          await this.assignments.reassignExistingPostalItem(
+            manager,
+            item,
+            item.currentStatusCode !== 'created',
+            false,
+          );
         }
       }
       const items = await manager.getRepository(PostalItemSchema).findBy({
@@ -914,7 +967,7 @@ export class ContractorsService {
       });
       for (const item of items) {
         const postalStatus =
-          next === 'in_transit' ? 'in_transit' : 'ready_for_pickup';
+          next === 'in_transit' ? 'in_transit' : 'delivered_to_office';
         await manager.getRepository(PostalItemSchema).update(
           { id: item.id },
           {
@@ -937,47 +990,29 @@ export class ContractorsService {
           actorUserId: userId,
           comment: `Carrier flight ${flight.flightNumber} ${next === 'in_transit' ? 'departed' : 'arrived'}`,
         });
+        await manager.getRepository(NotificationSchema).save({
+          recipientUserId: item.senderId,
+          type:
+            next === 'in_transit'
+              ? 'postal_item_in_transit'
+              : 'postal_item_delivered_by_carrier',
+          title:
+            next === 'in_transit'
+              ? 'Postal item is in transit'
+              : 'Postal item arrived',
+          message:
+            next === 'in_transit'
+              ? `Postal item ${item.trackingNumber} departed on flight ${flight.flightNumber}`
+              : `Postal item ${item.trackingNumber} arrived at its destination office`,
+          payload: {
+            postalItemId: item.id,
+            flightId: flight.id,
+            trackingNumber: item.trackingNumber,
+          },
+          readAt: null,
+        });
       }
       return { flightId, status: next, updatedPostalItems: items.length };
-    });
-  }
-
-  private async reassignMissedParcels(contractorId: string) {
-    await this.dataSource.transaction(async (manager) => {
-      const items = await manager
-        .getRepository(PostalItemSchema)
-        .createQueryBuilder('item')
-        .innerJoin(
-          'contractor_flights',
-          'flight',
-          'flight.id = item.contractor_flight_id',
-        )
-        .where('item.contractorId = :contractorId', { contractorId })
-        .andWhere('item.carrierStatus = :status', {
-          status: 'awaiting_handover',
-        })
-        .andWhere('flight.status = :flightStatus', {
-          flightStatus: 'scheduled',
-        })
-        .andWhere('flight.departureAt <= :now', { now: new Date() })
-        .getMany();
-      for (const item of items) {
-        try {
-          await this.assignments.assignNewPostalItem(
-            manager,
-            item,
-            false,
-            false,
-          );
-        } catch (error) {
-          if (!(
-            error instanceof AppError &&
-            error.code === 'NO_SUITABLE_CARRIER_FLIGHT'
-          )) {
-            throw error;
-          }
-        }
-      }
     });
   }
 
@@ -1038,28 +1073,6 @@ export class ContractorsService {
       })
       .getRawOne<{ weight: string }>();
     return Number(row?.weight ?? 0);
-  }
-
-  private validateScheduleRoutes(
-    rows: ScheduleRow[],
-    routes: Array<{ originCity: string; destinationCity: string }>,
-  ) {
-    const allowed = new Set(
-      routes.map((route) => routeKey(route.originCity, route.destinationCity)),
-    );
-    const invalid = rows.filter(
-      (row) => !allowed.has(routeKey(row.originCity, row.destinationCity)),
-    );
-    if (invalid.length > 0)
-      throw new AppError(
-        422,
-        'Every schedule row must use a declared route',
-        'SCHEDULE_ROUTE_NOT_DECLARED',
-        invalid.map(({ originCity, destinationCity }) => ({
-          originCity,
-          destinationCity,
-        })),
-      );
   }
 
   private async generateFlights(

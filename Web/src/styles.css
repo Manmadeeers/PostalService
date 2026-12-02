@@ -3082,3 +3082,65 @@ a.button:hover {
     flex: 1;
   }
 }
+.admin-warehouse-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  justify-self: start;
+  gap: 0.55rem;
+  color: var(--soft);
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+  user-select: none;
+}
+
+.admin-warehouse-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.admin-warehouse-toggle-control {
+  position: relative;
+  width: 2rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.admin-warehouse-toggle-control::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.admin-warehouse-toggle input:checked + .admin-warehouse-toggle-control {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.admin-warehouse-toggle input:checked + .admin-warehouse-toggle-control::after {
+  background: white;
+  transform: translateX(0.85rem);
+}
+
+.admin-warehouse-toggle input:focus-visible + .admin-warehouse-toggle-control {
+  outline: 3px solid var(--primary-soft);
+  outline-offset: 2px;
+}

@@ -35,6 +35,12 @@ export const createPostalItemSchema = z.object({
   }),
 });
 
+export const createOperatorPostalItemSchema = createPostalItemSchema
+  .omit({ originOfficeId: true })
+  .extend({
+    senderEmail: z.string().trim().toLowerCase().pipe(z.email()),
+  });
+
 export const postalItemListQuerySchema = z.object({
   scope: z.enum(['sent', 'received', 'all']).default('all'),
   status: z.enum(POSTAL_ITEM_STATUS_CODES).optional(),
@@ -54,4 +60,7 @@ export const trackingNumberParamsSchema = z.object({
 });
 
 export type CreatePostalItemInput = z.infer<typeof createPostalItemSchema>;
+export type CreateOperatorPostalItemInput = z.infer<
+  typeof createOperatorPostalItemSchema
+>;
 export type PostalItemListQuery = z.infer<typeof postalItemListQuerySchema>;

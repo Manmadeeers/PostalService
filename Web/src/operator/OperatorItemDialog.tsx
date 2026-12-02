@@ -39,13 +39,16 @@ export function OperatorItemDialog({
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [updating, setUpdating] = useState(false);
-  const [handingOff, setHandingOff] = useState(false);
 
   const item = detail?.item;
-  const availableTransitions =
-    item?.allowedTransitions.filter(
-      (status) => !(item.carrierAssignment && status === "in_transit"),
-    ) ?? [];
+  const availableTransitions: OperatorTargetStatus[] = item
+    ? [
+        ...(item.canHandoffToCarrier
+          ? (["handed_to_contractor"] as const)
+          : []),
+        ...item.allowedTransitions,
+      ]
+    : [];
 
   useEffect(() => {
     setNextStatus(availableTransitions[0] ?? "");
@@ -89,6 +92,28 @@ export function OperatorItemDialog({
     }
     setUpdating(true);
     try {
+      if (nextStatus === "handed_to_contractor") {
+        const updated = await request<
+          OperatorPostalItemDetail & {
+            action: "handed_off" | "reassigned" | "unassigned";
+          }
+        >(`/operator/postal-items/${item.id}/carrier-handoff`, {
+          method: "POST",
+        });
+        onUpdated(updated);
+        setNextStatus(updated.item.allowedTransitions[0] ?? "");
+        setComment("");
+        setMessage(
+          t(
+            updated.action === "handed_off"
+              ? "Parcel handed to the assigned carrier."
+              : updated.action === "reassigned"
+                ? "The previous trip was unavailable. The parcel was reassigned to the next suitable trip."
+                : "The previous trip was unavailable and no replacement trip was found.",
+          ),
+        );
+        return;
+      }
       const updated = await request<OperatorPostalItemDetail>(
         `/operator/postal-items/${item.id}/status`,
         {
@@ -100,12 +125,7 @@ export function OperatorItemDialog({
         },
       );
       onUpdated(updated);
-      setNextStatus(
-        updated.item.allowedTransitions.find(
-          (status) =>
-            !(updated.item.carrierAssignment && status === "in_transit"),
-        ) ?? "",
-      );
+      setNextStatus(updated.item.allowedTransitions[0] ?? "");
       setComment("");
       setMessage(
         t("Item updated to {status}.", {
@@ -116,25 +136,6 @@ export function OperatorItemDialog({
       setActionError(t(getErrorMessage(caught)));
     } finally {
       setUpdating(false);
-    }
-  };
-
-  const handoff = async () => {
-    if (!item) return;
-    setHandingOff(true);
-    setActionError("");
-    setMessage("");
-    try {
-      const updated = await request<OperatorPostalItemDetail>(
-        `/operator/postal-items/${item.id}/carrier-handoff`,
-        { method: "POST" },
-      );
-      onUpdated(updated);
-      setMessage(t("Parcel handed to the assigned carrier."));
-    } catch (caught) {
-      setActionError(t(getErrorMessage(caught)));
-    } finally {
-      setHandingOff(false);
     }
   };
 
@@ -246,6 +247,13 @@ export function OperatorItemDialog({
                   <strong>{item.currentOffice.postIndex}</strong>
                   <p>{item.currentOffice.address}</p>
                 </div>
+                {item.warehouseOffice && (
+                  <div>
+                    <span>{t("Warehouse")}</span>
+                    <strong>{item.warehouseOffice.postIndex}</strong>
+                    <p>{item.warehouseOffice.address}</p>
+                  </div>
+                )}
                 <div>
                   <span>{t("Destination")}</span>
                   <strong>{item.destinationOffice.postIndex}</strong>
@@ -289,12 +297,6 @@ export function OperatorItemDialog({
                     <dd>{item.carrierAssignment.reward}</dd>
                   </div>
                 </dl>
-                {item.status.code === "accepted" &&
-                  item.carrierAssignment.status === "awaiting_handover" && (
-                    <Button loading={handingOff} onClick={() => void handoff()}>
-                      {t("Hand over to carrier")}
-                    </Button>
-                  )}
               </article>
             )}
 

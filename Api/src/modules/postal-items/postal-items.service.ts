@@ -22,6 +22,7 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { canTransitionPostalItemStatus } from './postal-item-status.js';
 import type {
   CreatePostalItemInput,
+  CreateOperatorPostalItemInput,
   PostalItemListQuery,
 } from './postal-items.schemas.js';
 import { ContractorAssignmentService } from '../contractors/assignment.service.js';
@@ -54,6 +55,9 @@ interface PostalItemRow {
   destinationOfficeId: string;
   destinationPostIndex: string;
   destinationAddress: string;
+  warehouseOfficeId: string | null;
+  warehousePostIndex: string | null;
+  warehouseAddress: string | null;
   currentOfficeId: string;
   currentPostIndex: string;
   currentOfficeAddress: string;
@@ -131,7 +135,56 @@ export class PostalItemsService {
     );
   }
 
+  async createForOperator(
+    operator: RequestUser,
+    input: CreateOperatorPostalItemInput,
+  ): Promise<string> {
+    if (operator.role !== 'operator') {
+      throw new AppError(
+        403,
+        'Warehouse operators cannot register postal items',
+        'REGULAR_OPERATOR_REQUIRED',
+      );
+    }
+    if (!operator.officeId) {
+      throw new AppError(
+        403,
+        'An assigned post office is required for operator access',
+        'OPERATOR_OFFICE_REQUIRED',
+      );
+    }
+    const sender = await this.dataSource.getRepository(UserSchema).findOneBy({
+      email: input.senderEmail,
+      role: 'client',
+      emailVerifiedAt: Not(IsNull()),
+    });
+    if (!sender || !sender.fullName) {
+      throw new AppError(
+        404,
+        'A verified client with a completed profile was not found',
+        'SENDER_CLIENT_NOT_FOUND',
+      );
+    }
+    const { senderEmail: _senderEmail, ...postalInput } = input;
+    return this.dataSource.transaction((manager) =>
+      this.createInTransaction(
+        manager,
+        {
+          id: sender.id,
+          email: sender.email,
+          fullName: sender.fullName,
+          address: sender.address,
+          phone: sender.phone,
+        },
+        { ...postalInput, originOfficeId: operator.officeId! },
+        operator.id,
+        'Postal item registered by post office operator',
+      ),
+    );
+  }
+
   async list(userId: string, filters: PostalItemListQuery) {
+    await this.synchronizeCarrierAssignments();
     const query = this.createItemQuery();
 
     if (filters.scope === 'sent') {
@@ -176,6 +229,7 @@ export class PostalItemsService {
   }
 
   async getAuthorizedItem(userId: string, itemId: string) {
+    await this.synchronizeCarrierAssignments();
     const row = await this.createItemQuery()
       .where('item.id = :itemId', { itemId })
       .andWhere('(item.senderId = :userId OR item.recipientUserId = :userId)', {
@@ -244,6 +298,7 @@ export class PostalItemsService {
   }
 
   async track(trackingNumber: string) {
+    await this.synchronizeCarrierAssignments();
     const row = await this.createItemQuery()
       .where('item.trackingNumber = :trackingNumber', { trackingNumber })
       .getRawOne<PostalItemRow>();
@@ -270,6 +325,9 @@ export class PostalItemsService {
       destinationOffice: {
         postIndex: row.destinationPostIndex,
       },
+      warehouseOffice: row.warehouseOfficeId
+        ? { postIndex: row.warehousePostIndex }
+        : null,
       currentOffice: {
         postIndex: row.currentPostIndex,
       },
@@ -281,8 +339,10 @@ export class PostalItemsService {
 
   private async createInTransaction(
     manager: EntityManager,
-    user: RequestUser,
+    user: Pick<RequestUser, 'id' | 'email' | 'fullName' | 'address' | 'phone'>,
     input: CreatePostalItemInput,
+    actorUserId = user.id,
+    creationComment = 'Postal item created by client',
   ): Promise<string> {
     const itemType = await manager
       .getRepository(PostalItemTypeSchema)
@@ -315,7 +375,13 @@ export class PostalItemsService {
         'DESTINATION_OFFICE_NOT_FOUND',
       );
     }
-
+    if (originOffice.id === destinationOffice.id) {
+      throw new AppError(
+        422,
+        'Origin and destination post offices must be different',
+        'POSTAL_ITEM_ROUTE_MUST_DIFFER',
+      );
+    }
     const recipientUser = input.recipient.email
       ? await manager.getRepository(UserSchema).findOneBy({
           email: input.recipient.email,
@@ -341,6 +407,7 @@ export class PostalItemsService {
       paymentMethod: input.paymentMethod,
       originOfficeId: originOffice.id,
       destinationOfficeId: destinationOffice.id,
+      warehouseOfficeId: null,
       currentOfficeId: originOffice.id,
       currentStatusCode: 'created',
     });
@@ -349,8 +416,8 @@ export class PostalItemsService {
       postalItemId: item.id,
       statusCode: 'created',
       officeId: originOffice.id,
-      actorUserId: user.id,
-      comment: 'Postal item created by client',
+      actorUserId,
+      comment: creationComment,
     });
 
     await this.assignments.assignNewPostalItem(manager, item);
@@ -388,6 +455,11 @@ export class PostalItemsService {
         'destinationOffice',
         'destinationOffice.id = item.destination_office_id',
       )
+      .leftJoin(
+        'post_offices',
+        'warehouseOffice',
+        'warehouseOffice.id = item.warehouse_office_id',
+      )
       .innerJoin(
         'post_offices',
         'currentOffice',
@@ -420,6 +492,9 @@ export class PostalItemsService {
       .addSelect('item.destinationOfficeId', 'destinationOfficeId')
       .addSelect('destinationOffice.post_index', 'destinationPostIndex')
       .addSelect('destinationOffice.address', 'destinationAddress')
+      .addSelect('item.warehouseOfficeId', 'warehouseOfficeId')
+      .addSelect('warehouseOffice.post_index', 'warehousePostIndex')
+      .addSelect('warehouseOffice.address', 'warehouseAddress')
       .addSelect('item.currentOfficeId', 'currentOfficeId')
       .addSelect('currentOffice.post_index', 'currentPostIndex')
       .addSelect('currentOffice.address', 'currentOfficeAddress')
@@ -532,6 +607,13 @@ export class PostalItemsService {
         postIndex: row.destinationPostIndex,
         address: row.destinationAddress,
       },
+      warehouseOffice: row.warehouseOfficeId
+        ? {
+            id: row.warehouseOfficeId,
+            postIndex: row.warehousePostIndex,
+            address: row.warehouseAddress,
+          }
+        : null,
       currentOffice: {
         id: row.currentOfficeId,
         postIndex: row.currentPostIndex,
@@ -564,6 +646,12 @@ export class PostalItemsService {
 
   private itemNotFound() {
     return new AppError(404, 'Postal item not found', 'POSTAL_ITEM_NOT_FOUND');
+  }
+
+  private async synchronizeCarrierAssignments(): Promise<void> {
+    await this.dataSource.transaction((manager) =>
+      this.assignments.reassignMissedPostalItems(manager),
+    );
   }
 
   private isTrackingNumberCollision(error: unknown): boolean {
