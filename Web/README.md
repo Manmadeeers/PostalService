@@ -24,6 +24,11 @@ npm run dev
 The app uses `http://127.0.0.1:3000` by default. To use another API origin,
 copy `.env.example` to `.env.local` and change `VITE_API_URL`.
 
+The deployment image builds the client with `VITE_API_URL=/api`. Nginx serves
+the generated files and proxies that path to the API, so the browser uses the
+same HTTPS origin for both the UI and API. No frontend runtime container is
+created.
+
 ## Localization
 
 The interface supports English and Russian. English is the default, and the

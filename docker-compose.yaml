@@ -3,7 +3,6 @@ name: postal-service
 services:
   database:
     image: postgres:16-alpine
-    container_name: postal-service-database
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set in .env}
@@ -17,16 +16,111 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
       start_period: 10s
+    networks:
+      - backend
 
   mailpit:
-    image: axllent/mailpit:latest
-    container_name: postal-service-mailpit
+    image: axllent/mailpit:v1.34.1
     restart: unless-stopped
     ports:
       - "127.0.0.1:${MAIL_PORT:?MAIL_PORT must be set in .env}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:?MAILPIT_UI_PORT must be set in .env}:8025"
+    networks:
+      - backend
+
+  api:
+    build:
+      context: ./Api
+      dockerfile: Dockerfile
+    image: postal-service-api:local
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 3000
+      TRUST_PROXY: "true"
+      CORS_ORIGIN: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN must be set in .env}
+      DATABASE_URL: ${DATABASE_URL_DOCKER:?DATABASE_URL_DOCKER must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-postal-service-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-postal-service-client}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-30}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_SECURE: "false"
+      MAIL_FROM: ${MAIL_FROM:-Postal Service <noreply@postal-service.local>}
+      EMAIL_VERIFICATION_URL: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN must be set in .env}/confirm-email
+      EMAIL_VERIFICATION_TTL_HOURS: ${EMAIL_VERIFICATION_TTL_HOURS:-24}
+      PASSWORD_RESET_URL: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN must be set in .env}/reset-password
+      PASSWORD_RESET_TTL_MINUTES: ${PASSWORD_RESET_TTL_MINUTES:-60}
+    expose:
+      - "3000"
+    depends_on:
+      database:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
+
+  nginx:
+    build:
+      context: .
+      dockerfile: deploy/nginx/Dockerfile
+      args:
+        VITE_API_URL: /api
+    image: postal-service-nginx:local
+    restart: unless-stopped
+    environment:
+      SSL_CERT_SUBJECT: ${SSL_CERT_SUBJECT:-/CN=localhost}
+      SSL_CERT_DAYS: ${SSL_CERT_DAYS:-3650}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-80}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - nginx_certs:/etc/nginx/certs
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget --no-check-certificate -qO- https://127.0.0.1/ >/dev/null || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
 
 volumes:
   postgres_data:
+  nginx_certs:
+
+networks:
+  backend:
+    driver: bridge

@@ -5,20 +5,42 @@ import { PackageIcon } from "../components/Icons";
 import { PortalHeader } from "../components/PortalHeader";
 import { CreatePostalItemForm } from "../postal-items/CreatePostalItemForm";
 import { PostalItemList } from "../postal-items/PostalItemList";
-import type { PostalItemDetail } from "../postal-items/types";
+import {
+  formatDateTime,
+  type PostalItemDetail,
+} from "../postal-items/types";
 import { useI18n } from "../i18n/I18nContext";
 
 type View = "items" | "create";
 
 export function PostalItemsPage() {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const { user, authRequest } = useAuth();
   const [view, setView] = useState<View>("items");
   const [reloadKey, setReloadKey] = useState(0);
   const [message, setMessage] = useState("");
 
   const created = (detail: PostalItemDetail) => {
-    setMessage(t("Postal item {trackingNumber} was created.", { trackingNumber: detail.item.trackingNumber }));
+    const assignment = detail.item.carrierAssignment;
+    setMessage(
+      assignment
+        ? t(
+            "Postal item {trackingNumber} was created. Carrier: {contractor}, flight {flightNumber}. Shipping cost: {shippingCost}. Estimated delivery: {estimatedDelivery}.",
+            {
+              trackingNumber: detail.item.trackingNumber,
+              contractor: assignment.organizationName ?? t("Contractor"),
+              flightNumber: assignment.flightNumber,
+              shippingCost: assignment.shippingCost,
+              estimatedDelivery: formatDateTime(
+                assignment.estimatedDeliveryAt,
+                language,
+              ),
+            },
+          )
+        : t("Postal item {trackingNumber} was created.", {
+            trackingNumber: detail.item.trackingNumber,
+          }),
+    );
     setReloadKey((value) => value + 1);
     setView("items");
   };

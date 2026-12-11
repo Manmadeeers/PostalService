@@ -5,6 +5,7 @@ import AppDataSource from '../src/database/data-source.js';
 import {
   ContractorApplicationSchema,
   ContractorFlightSchema,
+  ContractorRouteSchema,
   ContractorSchema,
 } from '../src/database/schemas/contractor.schema.js';
 import { PostOfficeSchema } from '../src/database/schemas/post-office.schema.js';
@@ -26,6 +27,9 @@ describe('contractor workflow', () => {
   const cities = {
     origin: `Минск-${suffix.slice(0, 8)}`,
     destination: `Лондон-${suffix.slice(0, 8)}`,
+    withoutContractor: `Осло-${suffix.slice(0, 8)}`,
+    withoutRoute: `Рига-${suffix.slice(0, 8)}`,
+    withoutFlight: `Таллин-${suffix.slice(0, 8)}`,
   };
   const emails = {
     admin: `contractor-admin-${suffix}@example.com`,
@@ -47,7 +51,9 @@ describe('contractor workflow', () => {
   let operatorPostalItemId: string;
   let originOfficeId: string;
   let destinationOfficeId: string;
+  const unavailableDestinationOfficeIds: string[] = [];
   let flightId: string;
+  let nearestFlightId: string;
 
   beforeAll(async () => {
     if (!AppDataSource.isInitialized) await AppDataSource.initialize();
@@ -79,6 +85,7 @@ describe('contractor workflow', () => {
       await AppDataSource.getRepository(PostOfficeSchema).delete([
         { id: originOfficeId },
         { id: destinationOfficeId },
+        ...unavailableDestinationOfficeIds.map((id) => ({ id })),
       ]);
     }
     for (const email of Object.values(emails)) {
@@ -106,6 +113,21 @@ describe('contractor workflow', () => {
     ]);
     originOfficeId = offices[0]!.id;
     destinationOfficeId = offices[1]!.id;
+    const unavailableDestinations = await AppDataSource.getRepository(
+      PostOfficeSchema,
+    ).save(
+      [cities.withoutContractor, cities.withoutRoute, cities.withoutFlight].map(
+        (city, index) => ({
+          postIndex: `CX-${index}-${suffix.slice(0, 6)}`,
+          address: `${index + 2} Unavailable Route Street`,
+          city,
+          phone: null,
+        }),
+      ),
+    );
+    unavailableDestinationOfficeIds.push(
+      ...unavailableDestinations.map(({ id }) => id),
+    );
     await AppDataSource.getRepository(UserSchema).save([
       {
         email: emails.admin,
@@ -206,6 +228,44 @@ describe('contractor workflow', () => {
       .expect(200);
     contractorId = approved.body.contractorId as string;
 
+    const flightRepository = AppDataSource.getRepository(
+      ContractorFlightSchema,
+    );
+    const [nearestFlight, ...otherGeneratedFlights] =
+      await flightRepository.find({
+        where: { contractorId },
+        order: { departureAt: 'ASC' },
+      });
+    expect(nearestFlight).toBeDefined();
+    const now = Date.now();
+    await flightRepository.update(
+      { id: nearestFlight!.id },
+      {
+        departureAt: new Date(now + 24 * 60 * 60 * 1000),
+        arrivalAt: new Date(now + 5 * 24 * 60 * 60 * 1000),
+      },
+    );
+    if (otherGeneratedFlights.length > 0) {
+      await flightRepository.update(
+        otherGeneratedFlights.map(({ id }) => id),
+        { status: 'cancelled' },
+      );
+    }
+    await flightRepository.save({
+      contractorId,
+      templateId: null,
+      flightNumber: `LATER-${suffix.slice(0, 8)}`,
+      transportType: 'Truck',
+      originCity: cities.origin,
+      destinationCity: cities.destination,
+      departureAt: new Date(now + 2 * 24 * 60 * 60 * 1000),
+      arrivalAt: new Date(now + 3 * 24 * 60 * 60 * 1000),
+      distanceKm: nearestFlight!.distanceKm,
+      maxWeightGrams: nearestFlight!.maxWeightGrams,
+      status: 'scheduled',
+    });
+    nearestFlightId = nearestFlight!.id;
+
     const contractorToken = await login(app, emails.contractor, password);
     const profile = await request(app)
       .get('/contractors/profile')
@@ -228,6 +288,65 @@ describe('contractor workflow', () => {
     const itemType = await AppDataSource.getRepository(
       PostalItemTypeSchema,
     ).findOneByOrFail({ code: 'parcel' });
+    await AppDataSource.getRepository(ContractorRouteSchema).save([
+      {
+        contractorId,
+        originCity: `Другой-${suffix.slice(0, 8)}`,
+        destinationCity: cities.withoutRoute,
+      },
+      {
+        contractorId,
+        originCity: cities.origin,
+        destinationCity: cities.withoutFlight,
+      },
+    ]);
+    const unavailableRoutePayload = {
+      itemTypeId: itemType.id,
+      originOfficeId,
+      weightGrams: 2000,
+      declaredValue: 10,
+      paymentMethod: 'card',
+      recipient: {
+        fullName: 'Unavailable Route Recipient',
+        address: 'Unavailable Route Address',
+      },
+    };
+    await request(app)
+      .post('/postal-items')
+      .set('Authorization', bearer(clientToken))
+      .send({
+        ...unavailableRoutePayload,
+        destinationOfficeId: unavailableDestinationOfficeIds[0],
+      })
+      .expect(422, {
+        statusCode: 422,
+        code: 'NO_SUITABLE_CONTRACTOR',
+        message: 'No suitable contractor is available for this destination',
+      });
+    await request(app)
+      .post('/postal-items')
+      .set('Authorization', bearer(clientToken))
+      .send({
+        ...unavailableRoutePayload,
+        destinationOfficeId: unavailableDestinationOfficeIds[1],
+      })
+      .expect(422, {
+        statusCode: 422,
+        code: 'NO_SUITABLE_CONTRACTOR_ROUTE',
+        message: 'No contractor route is available between the selected cities',
+      });
+    await request(app)
+      .post('/postal-items')
+      .set('Authorization', bearer(clientToken))
+      .send({
+        ...unavailableRoutePayload,
+        destinationOfficeId: unavailableDestinationOfficeIds[2],
+      })
+      .expect(422, {
+        statusCode: 422,
+        code: 'NO_SUITABLE_CARRIER_FLIGHT',
+        message: 'No suitable carrier flight is available for this route',
+      });
     const created = await request(app)
       .post('/postal-items')
       .set('Authorization', bearer(clientToken))
@@ -251,10 +370,14 @@ describe('contractor workflow', () => {
       reward: '55.00',
       shippingCost: '55.00',
     });
+    expect(created.body.item.carrierAssignment.estimatedDeliveryAt).toBe(
+      created.body.item.carrierAssignment.arrivalAt,
+    );
     expect(created.body.item.warehouseOffice).toMatchObject({
       id: originOfficeId,
     });
     flightId = created.body.item.carrierAssignment.flightId as string;
+    expect(flightId).toBe(nearestFlightId);
 
     const operatorToken = await login(app, emails.operator, password);
     const warehouseOperatorToken = await login(

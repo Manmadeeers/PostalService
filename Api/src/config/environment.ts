@@ -20,6 +20,10 @@ const environmentSchema = z
       .default('development'),
     API_HOST: z.string().min(1).default('127.0.0.1'),
     API_PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    TRUST_PROXY: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
     DATABASE_URL: z
       .string()

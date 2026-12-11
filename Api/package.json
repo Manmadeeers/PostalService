@@ -12,6 +12,7 @@
     "start:prod": "node dist/server.js",
     "typeorm": "typeorm-ts-node-esm",
     "migration:run": "typeorm-ts-node-esm migration:run -d src/database/data-source.ts",
+    "migration:run:prod": "typeorm migration:run -d dist/database/data-source.js",
     "migration:revert": "typeorm-ts-node-esm migration:revert -d src/database/data-source.ts",
     "migration:show": "typeorm-ts-node-esm migration:show -d src/database/data-source.ts",
     "user:promote-admin": "tsx src/commands/promote-admin.ts",

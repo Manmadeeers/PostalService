@@ -173,13 +173,18 @@ export function PostalItemDetailDialog({
             {item.carrierAssignment && (
               <article className="carrier-assignment-card">
                 <span className="form-eyebrow">{t("Carrier assignment")}</span>
-                <div>
-                  <strong>
-                    {item.carrierAssignment.organizationName ?? t("Contractor")}
-                  </strong>
-                  <span>{item.carrierAssignment.flightNumber}</span>
-                </div>
                 <dl className="postal-card-details">
+                  <div>
+                    <dt>{t("Contractor")}</dt>
+                    <dd>
+                      {item.carrierAssignment.organizationName ??
+                        t("Contractor")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("Flight")}</dt>
+                    <dd>{item.carrierAssignment.flightNumber}</dd>
+                  </div>
                   <div>
                     <dt>{t("Departure")}</dt>
                     <dd>

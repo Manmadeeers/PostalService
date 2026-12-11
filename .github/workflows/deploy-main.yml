@@ -1,0 +1,144 @@
+name: Build and deploy main
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postal-service-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify merged version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'dev')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: postal_service
+          POSTGRES_USER: postal_service
+          POSTGRES_PASSWORD: postal_service_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postal_service -d postal_service"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      API_HOST: 127.0.0.1
+      API_PORT: 3000
+      TRUST_PROXY: "false"
+      CORS_ORIGIN: https://localhost
+      DATABASE_URL: postgresql://postal_service:postal_service_ci_password@127.0.0.1:5432/postal_service
+      DATABASE_URL_DOCKER: postgresql://postal_service:postal_service_ci_password@database:5432/postal_service
+      POSTGRES_DB: postal_service
+      POSTGRES_USER: postal_service
+      POSTGRES_PASSWORD: postal_service_ci_password
+      POSTGRES_PORT: 5432
+      JWT_SECRET: postal-service-ci-secret-at-least-32-characters
+      JWT_ISSUER: postal-service-api
+      JWT_AUDIENCE: postal-service-client
+      JWT_ACCESS_TTL_SECONDS: 900
+      JWT_REFRESH_TTL_DAYS: 30
+      MAIL_HOST: 127.0.0.1
+      MAIL_PORT: 1025
+      MAIL_SECURE: "false"
+      MAIL_FROM: Postal Service CI <noreply@postal-service.local>
+      MAILPIT_UI_PORT: 8025
+      EMAIL_VERIFICATION_URL: https://localhost/confirm-email
+      EMAIL_VERIFICATION_TTL_HOURS: 24
+      PASSWORD_RESET_URL: https://localhost/reset-password
+      PASSWORD_RESET_TTL_MINUTES: 60
+      PUBLIC_ORIGIN: https://localhost
+      BIND_ADDRESS: 127.0.0.1
+      HTTP_PORT: 8080
+      HTTPS_PORT: 8443
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            Api/package-lock.json
+            Web/package-lock.json
+
+      - name: Install API dependencies
+        working-directory: Api
+        run: npm ci
+
+      - name: Check and test API
+        working-directory: Api
+        run: |
+          npm run build
+          npm run lint
+          npm run format:check
+          npm test
+
+      - name: Install web dependencies
+        working-directory: Web
+        run: npm ci
+
+      - name: Build web application
+        working-directory: Web
+        env:
+          VITE_API_URL: /api
+        run: npm run build
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build deployment images
+        run: docker compose build api nginx
+
+  deploy:
+    name: Deploy on local Docker host
+    needs: verify
+    runs-on:
+      - self-hosted
+      - linux
+    environment: production
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Create deployment environment file
+        env:
+          DEPLOY_ENV_FILE: ${{ secrets.DEPLOY_ENV_FILE }}
+        run: |
+          test -n "$DEPLOY_ENV_FILE"
+          umask 077
+          printf '%s\n' "$DEPLOY_ENV_FILE" > .env
+
+      - name: Build images
+        run: docker compose build --pull api nginx
+
+      - name: Deploy containers
+        run: |
+          if ! docker compose up -d --remove-orphans --wait --wait-timeout 180; then
+            docker compose ps
+            docker compose logs --tail=200 api nginx
+            exit 1
+          fi
+          docker compose ps
