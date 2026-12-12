@@ -28,9 +28,11 @@ final image.
 
 ## Run the complete system locally
 
-Copy the example environment and replace the database and JWT secrets. The
-password embedded in `DATABASE_URL_DOCKER` must match `POSTGRES_PASSWORD` (and
-must be URL-encoded if it contains URL-special characters).
+Copy the example environment and replace the database and JWT secrets. For an
+existing local `.env` without `DATABASE_URL_DOCKER`, Compose builds the internal
+database URL from the PostgreSQL settings automatically. If the password
+contains URL-special characters, set `DATABASE_URL_DOCKER` explicitly and use a
+URL-encoded password in it.
 
 ```bash
 cp .env.example .env
@@ -39,7 +41,7 @@ docker compose up -d --build --wait
 
 Open:
 
-- application: `https://localhost`;
+- application: `https://localhost:4380`;
 - Mailpit: `http://127.0.0.1:8025`.
 
 Nginx generates a self-signed certificate for `localhost` and `127.0.0.1` on
@@ -83,25 +85,3 @@ npm run dev
 The API runs at `http://127.0.0.1:3000`, the web client at
 `http://localhost:5173`, and Mailpit at `http://127.0.0.1:8025`.
 
-## CI/CD
-
-The workflow in `.github/workflows/deploy-main.yml` runs only when a pull
-request from `dev` to `main` is merged, or when it is started manually through
-`workflow_dispatch`. It performs the following stages:
-
-1. On a GitHub-hosted runner, build, lint, and test the API against PostgreSQL.
-2. Build the web application and both deployment images.
-3. On a Linux self-hosted runner, rebuild the images and update the Compose
-   deployment. PostgreSQL data and the generated TLS certificate are retained.
-
-The deployment target is local, so GitHub cannot reach it with a hosted runner.
-Register a Linux self-hosted runner on the Docker host and ensure its account
-can execute Docker Compose v2 commands. In the repository settings, create a
-`production` environment and a multiline `DEPLOY_ENV_FILE` secret containing
-the complete production `.env` content. The deploy job writes that secret to
-the checked-out workspace with owner-only permissions.
-
-Protect the `main` branch so changes arrive through pull requests, and keep the
-self-hosted runner dedicated to trusted repository code. Run the workflow
-manually for the initial deployment if the workflow file was not yet present on
-`main` when it was merged for the first time.
