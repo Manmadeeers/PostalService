@@ -51,6 +51,7 @@ export function createOperatorRouter(
 
   router.post(
     '/postal-items',
+    requireRole('operator'),
     asyncHandler(async (request, response) => {
       const operator = requireUser(request.user);
       const input = parseBody(createOperatorPostalItemSchema, request.body);

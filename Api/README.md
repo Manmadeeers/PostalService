@@ -20,6 +20,12 @@ The API listens at `http://127.0.0.1:3000` by default. Mailpit is available at
 `http://127.0.0.1:8025`. Configuration and local secrets are read from the
 repository root `.env`; `.env.example` documents every required value.
 
+In the complete Docker deployment the API is reachable only from Nginx on the
+internal Docker network. Nginx exposes it under `/api`, while the API itself
+continues to use routes such as `/auth/login`. The container enables one trusted
+proxy hop so rate limiting uses the original client address. Before starting
+the server it runs compiled TypeORM migrations with `migration:run:prod`.
+
 ## Authentication endpoints
 
 | Method | Endpoint | Authentication | Purpose |
@@ -171,8 +177,8 @@ item without a suitable future flight returns `NO_SUITABLE_CARRIER_FLIGHT`.
 Legacy offices without cities continue to create unassigned items.
 
 Regular schedule days that do not exist in a particular month are skipped.
-When several flights qualify, the API selects the earliest arrival, then the
-earliest departure. The reward formula is applied without rounding distance to
+When several flights qualify, the API selects the earliest departure, then the
+earliest arrival. The reward formula is applied without rounding distance to
 whole 100 km blocks and the final amount is rounded to two decimals:
 
 ```text
@@ -195,6 +201,7 @@ npm run lint
 npm test
 npm run migration:show
 npm run migration:run
+npm run migration:run:prod
 npm run migration:revert
 npm run user:promote-admin -- admin@example.com
 ```

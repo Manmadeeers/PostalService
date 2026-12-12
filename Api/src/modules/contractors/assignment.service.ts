@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 import {
   ContractorSchema,
   ContractorFlightSchema,
+  ContractorRouteSchema,
   NotificationSchema,
 } from '../../database/schemas/contractor.schema.js';
 import { PostOfficeSchema } from '../../database/schemas/post-office.schema.js';
@@ -61,6 +62,42 @@ export class ContractorAssignmentService {
       );
     }
 
+    const routeRepository = manager.getRepository(ContractorRouteSchema);
+    const exactRouteExists = await routeRepository
+      .createQueryBuilder('route')
+      .where('LOWER(BTRIM(route.originCity)) = LOWER(BTRIM(:originCity))', {
+        originCity: origin.city,
+      })
+      .andWhere(
+        'LOWER(BTRIM(route.destinationCity)) = LOWER(BTRIM(:destinationCity))',
+        { destinationCity: destination.city },
+      )
+      .getExists();
+
+    if (!exactRouteExists) {
+      const destinationIsServed = await routeRepository
+        .createQueryBuilder('route')
+        .where(
+          'LOWER(BTRIM(route.destinationCity)) = LOWER(BTRIM(:destinationCity))',
+          { destinationCity: destination.city },
+        )
+        .getExists();
+
+      if (!destinationIsServed) {
+        throw new AppError(
+          422,
+          'No suitable contractor is available for this destination',
+          'NO_SUITABLE_CONTRACTOR',
+        );
+      }
+
+      throw new AppError(
+        422,
+        'No contractor route is available between the selected cities',
+        'NO_SUITABLE_CONTRACTOR_ROUTE',
+      );
+    }
+
     const candidate = await manager
       .getRepository(ContractorFlightSchema)
       .createQueryBuilder('flight')
@@ -101,8 +138,8 @@ export class ContractorAssignmentService {
       ), 0) >= :weight`,
         { weight: item.weightGrams },
       )
-      .orderBy('flight.arrival_at', 'ASC')
-      .addOrderBy('flight.departure_at', 'ASC')
+      .orderBy('flight.departure_at', 'ASC')
+      .addOrderBy('flight.arrival_at', 'ASC')
       .setParameters({
         originCity: origin.city,
         destinationCity: destination.city,
@@ -202,10 +239,7 @@ export class ContractorAssignmentService {
         assigned: true,
       };
     } catch (error) {
-      if (
-        !(error instanceof AppError) ||
-        error.code !== 'NO_SUITABLE_CARRIER_FLIGHT'
-      ) {
+      if (!(error instanceof AppError) || !isAssignmentUnavailable(error)) {
         throw error;
       }
       const update = {
@@ -470,6 +504,14 @@ export class ContractorAssignmentService {
       }
     }
   }
+}
+
+function isAssignmentUnavailable(error: AppError): boolean {
+  return (
+    error.code === 'NO_SUITABLE_CONTRACTOR' ||
+    error.code === 'NO_SUITABLE_CONTRACTOR_ROUTE' ||
+    error.code === 'NO_SUITABLE_CARRIER_FLIGHT'
+  );
 }
 
 export function calculateReward(

@@ -265,11 +265,18 @@ export function OperatorItemDialog({
             {item.carrierAssignment && (
               <article className="carrier-assignment-card">
                 <span className="form-eyebrow">{t("Assigned carrier")}</span>
-                <div>
-                  <strong>{item.carrierAssignment.organizationName}</strong>
-                  <span>{item.carrierAssignment.flightNumber}</span>
-                </div>
                 <dl className="postal-card-details">
+                  <div>
+                    <dt>{t("Contractor")}</dt>
+                    <dd>
+                      {item.carrierAssignment.organizationName ??
+                        t("Contractor")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("Flight")}</dt>
+                    <dd>{item.carrierAssignment.flightNumber}</dd>
+                  </div>
                   <div>
                     <dt>{t("Departure")}</dt>
                     <dd>
@@ -280,10 +287,10 @@ export function OperatorItemDialog({
                     </dd>
                   </div>
                   <div>
-                    <dt>{t("Arrival")}</dt>
+                    <dt>{t("Estimated delivery")}</dt>
                     <dd>
                       {formatDateTime(
-                        item.carrierAssignment.arrivalAt,
+                        item.carrierAssignment.estimatedDeliveryAt,
                         language,
                       )}
                     </dd>
@@ -295,6 +302,10 @@ export function OperatorItemDialog({
                   <div>
                     <dt>{t("Reward")}</dt>
                     <dd>{item.carrierAssignment.reward}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("Shipping cost")}</dt>
+                    <dd>{item.carrierAssignment.shippingCost}</dd>
                   </div>
                 </dl>
               </article>

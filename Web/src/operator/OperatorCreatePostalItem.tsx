@@ -11,6 +11,7 @@ import type {
   PaymentMethod,
   PostalItemType,
 } from "../postal-items/types";
+import { formatDateTime } from "../postal-items/types";
 import type { OperatorPostalItemDetail } from "./types";
 
 interface FormState {
@@ -48,7 +49,7 @@ export function OperatorCreatePostalItem({
   request<T>(path: string, init?: RequestInit): Promise<T>;
   onCreated(detail: OperatorPostalItemDetail): void;
 }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [types, setTypes] = useState<PostalItemType[]>([]);
   const [offices, setOffices] = useState<ClientPostOffice[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -131,10 +132,25 @@ export function OperatorCreatePostalItem({
         destinationOfficeId: current.destinationOfficeId,
         paymentMethod: current.paymentMethod,
       }));
+      const assignment = detail.item.carrierAssignment;
       setMessage(
-        t("Postal item {trackingNumber} was created.", {
-          trackingNumber: detail.item.trackingNumber,
-        }),
+        assignment
+          ? t(
+              "Postal item {trackingNumber} was created. Carrier: {contractor}, flight {flightNumber}. Shipping cost: {shippingCost}. Estimated delivery: {estimatedDelivery}.",
+              {
+                trackingNumber: detail.item.trackingNumber,
+                contractor: assignment.organizationName ?? t("Contractor"),
+                flightNumber: assignment.flightNumber,
+                shippingCost: assignment.shippingCost,
+                estimatedDelivery: formatDateTime(
+                  assignment.estimatedDeliveryAt,
+                  language,
+                ),
+              },
+            )
+          : t("Postal item {trackingNumber} was created.", {
+              trackingNumber: detail.item.trackingNumber,
+            }),
       );
       onCreated(detail);
     } catch (caught) {
