@@ -388,8 +388,8 @@ describe('contractor workflow', () => {
       })
       .expect(422, {
         statusCode: 422,
-        code: 'NO_SUITABLE_CONTRACTOR',
-        message: 'No suitable contractor is available for this destination',
+        code: 'NO_SUITABLE_CONTRACTOR_ROUTE',
+        message: "There's no suitable route",
       });
     await request(app)
       .post('/postal-items')
@@ -401,7 +401,7 @@ describe('contractor workflow', () => {
       .expect(422, {
         statusCode: 422,
         code: 'NO_SUITABLE_CONTRACTOR_ROUTE',
-        message: 'No contractor route is available between the selected cities',
+        message: "There's no suitable route",
       });
     await request(app)
       .post('/postal-items')

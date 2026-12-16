@@ -441,10 +441,7 @@ export const russianTranslations: Record<string, string> = {
     "Оператор склада не может регистрировать почтовые отправления",
   "No warehouse is configured in the origin city":
     "В городе отправления не настроен склад",
-  "No suitable contractor is available for this destination":
-    "Для выбранного пункта назначения нет подходящего контрагента",
-  "No contractor route is available between the selected cities":
-    "Между выбранными городами нет маршрута контрагента",
+  "There's no suitable route": "Подходящего маршрута нет",
   "No suitable carrier flight is available for this route":
     "Для выбранного маршрута нет подходящего рейса контрагента",
   Letter: "Письмо",
