@@ -5,6 +5,7 @@ import { BuildingIcon, PackageIcon, UserIcon } from "../components/Icons";
 import { PostalItemStatusBadge } from "./PostalItemStatusBadge";
 import { TrackingTimeline } from "./TrackingTimeline";
 import {
+  carrierStatusLabel,
   formatDateTime,
   formatWeight,
   paymentMethodLabel,
@@ -209,7 +210,9 @@ export function PostalItemDetailDialog({
                   </div>
                   <div>
                     <dt>{t("Carrier status")}</dt>
-                    <dd>{t(item.carrierAssignment.status)}</dd>
+                    <dd>
+                      {t(carrierStatusLabel(item.carrierAssignment.status))}
+                    </dd>
                   </div>
                 </dl>
               </article>

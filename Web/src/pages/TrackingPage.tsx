@@ -79,7 +79,7 @@ export function TrackingPage({ search }: { search: string }) {
             <div className="postal-item-number">
               <PackageIcon />
               <div>
-                <span>{tracking.type.name}</span>
+                <span>{t(tracking.type.name)}</span>
                 <h3>{tracking.trackingNumber}</h3>
               </div>
             </div>

@@ -8,6 +8,7 @@ import { getErrorMessage } from "../lib/api";
 import { PostalItemStatusBadge } from "../postal-items/PostalItemStatusBadge";
 import { TrackingTimeline } from "../postal-items/TrackingTimeline";
 import {
+  carrierStatusLabel,
   formatDateTime,
   formatWeight,
   paymentMethodLabel,
@@ -129,7 +130,9 @@ export function OperatorItemDialog({
       setComment("");
       setMessage(
         t("Item updated to {status}.", {
-          status: t(updated.item.status.name).toLowerCase(),
+          status: t(statusLabel(updated.item.status.code)).toLocaleLowerCase(
+            language === "ru" ? "ru-RU" : "en-GB",
+          ),
         }),
       );
     } catch (caught) {
@@ -297,7 +300,9 @@ export function OperatorItemDialog({
                   </div>
                   <div>
                     <dt>{t("Carrier status")}</dt>
-                    <dd>{t(item.carrierAssignment.status)}</dd>
+                    <dd>
+                      {t(carrierStatusLabel(item.carrierAssignment.status))}
+                    </dd>
                   </div>
                   <div>
                     <dt>{t("Reward")}</dt>

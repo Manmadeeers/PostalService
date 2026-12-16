@@ -428,6 +428,20 @@ export const russianTranslations: Record<string, string> = {
   "Tracking history": "История отслеживания",
   "Office not specified": "Отделение не указано",
   "Updated by {name}": "Обновил: {name}",
+  "Postal item created by client": "Почтовое отправление создано клиентом",
+  "Postal item registered by post office operator":
+    "Почтовое отправление зарегистрировано оператором отделения",
+  "Cancelled by sender": "Отменено отправителем",
+  "Handed to contractor for flight {flightNumber}":
+    "Передано контрагенту для рейса {flightNumber}",
+  "Carrier flight {flightNumber} departed":
+    "Рейс перевозчика {flightNumber} отправился",
+  "Carrier flight {flightNumber} arrived":
+    "Рейс перевозчика {flightNumber} прибыл",
+  "Carrier flight {flightNumber} departed automatically":
+    "Рейс перевозчика {flightNumber} отправился автоматически",
+  "Carrier flight {flightNumber} arrived automatically":
+    "Рейс перевозчика {flightNumber} прибыл автоматически",
   Accepted: "Принято",
   "In transit": "В пути",
   Cancelled: "Отменено",
