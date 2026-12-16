@@ -53,11 +53,25 @@ UI remain bound to loopback by default; the API has no published host port.
 Useful commands:
 
 ```bash
-docker compose ps
-docker compose logs -f api nginx
-docker compose up -d --build --wait
-docker compose down
+make deploy  # Build and deploy API + frontend, then wait for health checks
+make watch   # Keep watching Api/ and Web/ and redeploy changed services
+make status
+make logs
+make down
 ```
+
+`make deploy` is the normal one-command local deployment. The API Dockerfile
+compiles the server, and the Nginx Dockerfile builds `Web` in a Node stage and
+copies the resulting `dist` into the Nginx image. It also recreates only the
+containers whose images changed and reuses cached dependency layers, so there
+is no need to run `npm run build`, copy `Web/dist`, or rebuild containers by
+hand.
+
+`make watch` first performs the same deployment, then uses Docker Compose Watch
+to monitor the API and frontend source trees. Saving an API change rebuilds and
+recreates `api`; saving a frontend or Nginx configuration change rebuilds and
+recreates `nginx`. Press `Ctrl+C` to stop watching; the detached application
+continues running. Compose Watch requires Docker Compose 2.22 or newer.
 
 `docker compose down` preserves the PostgreSQL and certificate volumes. Do not
 add `--volumes` unless their deletion is intentional.
