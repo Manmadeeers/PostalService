@@ -3161,3 +3161,37 @@ a.button:hover {
   gap: 0.75rem;
   margin-top: 1.5rem;
 }
+
+.contractor-route-office-dialog {
+  width: min(560px, 100%);
+}
+
+.contractor-route-office-dialog > p {
+  margin: 0;
+  color: var(--soft);
+  line-height: 1.65;
+}
+
+.contractor-route-missing-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contractor-route-missing-cities li {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--surface-soft);
+  font-weight: 750;
+}
+
+.contractor-route-office-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}

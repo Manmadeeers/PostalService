@@ -13,6 +13,10 @@ import {
 } from "../lib/api";
 import { AppLink } from "../lib/navigation";
 import type { ContractorApplication } from "../contractor/types";
+import {
+  getMissingRouteOfficeCities,
+  MissingRouteOfficesDialog,
+} from "../contractor/MissingRouteOfficesDialog";
 
 interface RouteDraft {
   originCity: string;
@@ -37,6 +41,7 @@ export function ContractorRegistrationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [missingOfficeCities, setMissingOfficeCities] = useState<string[]>([]);
   const [application, setApplication] = useState<ContractorApplication | null>(
     null,
   );
@@ -112,7 +117,12 @@ export function ContractorRegistrationPage() {
       );
       setApplication(result.application);
     } catch (caught) {
-      setError(t(getErrorMessage(caught)));
+      const missingCities = getMissingRouteOfficeCities(caught);
+      if (missingCities) {
+        setMissingOfficeCities(missingCities);
+      } else {
+        setError(t(getErrorMessage(caught)));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -353,6 +363,10 @@ export function ContractorRegistrationPage() {
       <FormFooter>
         {t("Already approved?")} <AppLink to="/login">{t("Sign in")}</AppLink>
       </FormFooter>
+      <MissingRouteOfficesDialog
+        cities={missingOfficeCities}
+        onClose={() => setMissingOfficeCities([])}
+      />
     </div>
   );
 }

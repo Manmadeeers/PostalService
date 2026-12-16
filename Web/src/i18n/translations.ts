@@ -550,6 +550,14 @@ export const russianTranslations: Record<string, string> = {
   "Origin city": "Город отправления",
   "Destination city": "Город назначения",
   "Add route": "Добавить маршрут",
+  "Route unavailable": "Маршрут недоступен",
+  "Post offices required": "Необходимы почтовые отделения",
+  "This route cannot be created because there are no post offices in the following cities:":
+    "Маршрут невозможно создать, потому что в следующих городах нет почтовых отделений:",
+  "Ask an administrator to create a post office in each city, then try again.":
+    "Попросите администратора создать почтовое отделение в каждом городе, затем повторите попытку.",
+  "Post offices are required in all route cities":
+    "Почтовые отделения необходимы во всех городах маршрута",
   "Enter different origin and destination cities for every route.":
     "Для каждого маршрута укажите разные города отправления и назначения.",
   "Declared routes must match the routes in the schedule":

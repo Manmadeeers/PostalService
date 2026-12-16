@@ -16,6 +16,10 @@ import {
   type ContractorFlight,
   type FlightStatus,
 } from "./types";
+import {
+  getMissingRouteOfficeCities,
+  MissingRouteOfficesDialog,
+} from "./MissingRouteOfficesDialog";
 
 const FLIGHT_STATUSES: FlightStatus[] = [
   "scheduled",
@@ -55,6 +59,7 @@ export function ContractorFlightsPanel({
   const [editingId, setEditingId] = useState("");
   const [edit, setEdit] = useState<FlightEdit | null>(null);
   const [schedule, setSchedule] = useState<File | null>(null);
+  const [missingOfficeCities, setMissingOfficeCities] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,6 +85,7 @@ export function ContractorFlightsPanel({
     key: string,
     action: () => Promise<unknown>,
     success: string,
+    onError?: (error: unknown) => boolean,
   ) => {
     setBusy(key);
     setError("");
@@ -90,8 +96,12 @@ export function ContractorFlightsPanel({
       setEditingId("");
       setEdit(null);
       await load();
+      return true;
     } catch (caught) {
-      setError(t(getErrorMessage(caught)));
+      if (!onError?.(caught)) {
+        setError(t(getErrorMessage(caught)));
+      }
+      return false;
     } finally {
       setBusy("");
     }
@@ -135,12 +145,18 @@ export function ContractorFlightsPanel({
     }
     const form = new FormData();
     form.append("schedule", schedule);
-    await mutate(
+    const replaced = await mutate(
       "schedule",
       () => request("/contractors/schedule", { method: "PUT", body: form }),
       "Schedule replaced and affected parcels reassigned.",
+      (caught) => {
+        const missingCities = getMissingRouteOfficeCities(caught);
+        if (!missingCities) return false;
+        setMissingOfficeCities(missingCities);
+        return true;
+      },
     );
-    setSchedule(null);
+    if (replaced) setSchedule(null);
   };
 
   return (
@@ -428,6 +444,10 @@ export function ContractorFlightsPanel({
           );
         })}
       </div>
+      <MissingRouteOfficesDialog
+        cities={missingOfficeCities}
+        onClose={() => setMissingOfficeCities([])}
+      />
     </section>
   );
 }

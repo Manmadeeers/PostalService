@@ -30,6 +30,8 @@ describe('contractor workflow', () => {
     withoutContractor: `Осло-${suffix.slice(0, 8)}`,
     withoutRoute: `Рига-${suffix.slice(0, 8)}`,
     withoutFlight: `Таллин-${suffix.slice(0, 8)}`,
+    withoutOriginOffice: `Вильнюс-${suffix.slice(0, 8)}`,
+    withoutDestinationOffice: `Каунас-${suffix.slice(0, 8)}`,
   };
   const emails = {
     admin: `contractor-admin-${suffix}@example.com`,
@@ -190,6 +192,47 @@ describe('contractor workflow', () => {
     await workbook.xlsx.load(
       (await createScheduleTemplate()) as unknown as ExcelJS.Buffer,
     );
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.withoutOriginOffice;
+    workbook.worksheets[0]!.getCell(2, 5).value =
+      cities.withoutDestinationOffice;
+    const missingOfficeSchedule = Buffer.from(
+      await workbook.xlsx.writeBuffer(),
+    );
+    const missingOfficeResponse = await request(app)
+      .post('/contractors/applications')
+      .field('organizationName', 'International Carrier')
+      .field('registrationNumber', `REG-${suffix}`)
+      .field('contactPerson', 'Carrier Contact')
+      .field('email', emails.contractor)
+      .field('phone', '+375290001234')
+      .field('password', password)
+      .field('pricePerKg', '2.50')
+      .field('pricePer100Km', '5.00')
+      .field(
+        'routes',
+        JSON.stringify([
+          {
+            originCity: cities.withoutOriginOffice,
+            destinationCity: cities.withoutDestinationOffice,
+          },
+        ]),
+      )
+      .attach('schedule', missingOfficeSchedule, {
+        filename: 'schedule.xlsx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      .expect(422);
+    expect(missingOfficeResponse.body).toMatchObject({
+      code: 'ROUTE_CITY_HAS_NO_POST_OFFICE',
+      details: {
+        missingCities: [
+          cities.withoutOriginOffice,
+          cities.withoutDestinationOffice,
+        ],
+      },
+    });
+
     workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
     workbook.worksheets[0]!.getCell(2, 5).value = cities.destination;
     const schedule = Buffer.from(await workbook.xlsx.writeBuffer());
@@ -267,6 +310,31 @@ describe('contractor workflow', () => {
     nearestFlightId = nearestFlight!.id;
 
     const contractorToken = await login(app, emails.contractor, password);
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.withoutOriginOffice;
+    workbook.worksheets[0]!.getCell(2, 5).value =
+      cities.withoutDestinationOffice;
+    const missingOfficeReplacement = Buffer.from(
+      await workbook.xlsx.writeBuffer(),
+    );
+    const rejectedReplacement = await request(app)
+      .put('/contractors/schedule')
+      .set('Authorization', bearer(contractorToken))
+      .attach('schedule', missingOfficeReplacement, {
+        filename: 'replacement.xlsx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      .expect(422);
+    expect(rejectedReplacement.body).toMatchObject({
+      code: 'ROUTE_CITY_HAS_NO_POST_OFFICE',
+      details: {
+        missingCities: [
+          cities.withoutOriginOffice,
+          cities.withoutDestinationOffice,
+        ],
+      },
+    });
+
     const profile = await request(app)
       .get('/contractors/profile')
       .set('Authorization', bearer(contractorToken))
