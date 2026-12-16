@@ -81,6 +81,16 @@ services:
       - no-new-privileges:true
     networks:
       - backend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./Api
+          ignore:
+            - node_modules/
+            - dist/
+            - test/
+            - tmp/
+            - "*.md"
 
   nginx:
     build:
@@ -116,6 +126,16 @@ services:
       - no-new-privileges:true
     networks:
       - backend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./Web
+          ignore:
+            - node_modules/
+            - dist/
+            - README.md
+        - action: rebuild
+          path: ./deploy/nginx
 
 volumes:
   postgres_data:
