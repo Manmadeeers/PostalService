@@ -51,6 +51,8 @@ export class AdminOfficesService {
     try {
       if (input.isWarehouse) {
         await this.assertWarehouseCityAvailable(input.city);
+      } else {
+        await this.assertFirstOfficeIsWarehouse(input.city);
       }
       return await this.dataSource.getRepository(PostOfficeSchema).save({
         postIndex: input.postIndex,
@@ -212,6 +214,29 @@ export class AdminOfficesService {
     }
     if (await query.getExists()) {
       throw this.warehouseAlreadyExistsInCity();
+    }
+  }
+
+  private async assertFirstOfficeIsWarehouse(
+    city: string | null | undefined,
+  ): Promise<void> {
+    const normalizedCity = city?.trim();
+    if (!normalizedCity) return;
+
+    const cityAlreadyHasOffice = await this.dataSource
+      .getRepository(PostOfficeSchema)
+      .createQueryBuilder('office')
+      .where('LOWER(BTRIM(office.city)) = LOWER(BTRIM(:city))', {
+        city: normalizedCity,
+      })
+      .getExists();
+
+    if (!cityAlreadyHasOffice) {
+      throw new AppError(
+        409,
+        'The first post office in a city must be marked as a warehouse',
+        'FIRST_OFFICE_MUST_BE_WAREHOUSE',
+      );
     }
   }
 

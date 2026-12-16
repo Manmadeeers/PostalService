@@ -3,7 +3,7 @@ import { Button } from "../components/Button";
 import { Feedback } from "../components/Feedback";
 import { FormField } from "../components/FormField";
 import { TextAreaField } from "../components/TextAreaField";
-import { getErrorMessage } from "../lib/api";
+import { ApiError, getErrorMessage } from "../lib/api";
 import type { PostOffice } from "./types";
 import { useI18n } from "../i18n/I18nContext";
 
@@ -41,6 +41,7 @@ export function AdminOfficesPanel({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [warehouseNoticeCity, setWarehouseNoticeCity] = useState("");
 
   const load = useCallback(
     async (filters = { postIndex, city, address, phone }) => {
@@ -73,6 +74,20 @@ export function AdminOfficesPanel({
     void load();
   }, []);
 
+  useEffect(() => {
+    if (!warehouseNoticeCity) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setWarehouseNoticeCity("");
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [warehouseNoticeCity]);
+
   const valuesFor = (office: PostOffice): OfficeValues =>
     edits[office.id] ?? {
       postIndex: office.postIndex,
@@ -96,6 +111,7 @@ export function AdminOfficesPanel({
 
   const createOffice = async (event: FormEvent) => {
     event.preventDefault();
+    const submittedCity = draft.city.trim();
     setBusy("create");
     setError("");
     setMessage("");
@@ -104,7 +120,7 @@ export function AdminOfficesPanel({
         method: "POST",
         body: JSON.stringify({
           postIndex: draft.postIndex,
-          city: draft.city.trim() || null,
+          city: submittedCity || null,
           address: draft.address,
           isWarehouse: draft.isWarehouse,
         }),
@@ -113,7 +129,14 @@ export function AdminOfficesPanel({
       setMessage(t("Post office created."));
       await load();
     } catch (caught) {
-      setError(t(getErrorMessage(caught)));
+      if (
+        caught instanceof ApiError &&
+        caught.code === "FIRST_OFFICE_MUST_BE_WAREHOUSE"
+      ) {
+        setWarehouseNoticeCity(submittedCity);
+      } else {
+        setError(t(getErrorMessage(caught)));
+      }
     } finally {
       setBusy("");
     }
@@ -403,6 +426,60 @@ export function AdminOfficesPanel({
           );
         })}
       </div>
+
+      {warehouseNoticeCity && (
+        <div
+          className="postal-dialog-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setWarehouseNoticeCity("");
+            }
+          }}
+        >
+          <section
+            className="postal-dialog admin-warehouse-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="warehouse-required-title"
+            aria-describedby="warehouse-required-description"
+          >
+            <header className="postal-dialog-header">
+              <div>
+                <span className="form-eyebrow">{t("Warehouse required")}</span>
+                <h2 id="warehouse-required-title">
+                  {t("This city needs a warehouse")}
+                </h2>
+              </div>
+            </header>
+            <p id="warehouse-required-description">
+              {t(
+                "There are no warehouses in {city}. The first post office in a city must be marked as a warehouse.",
+                { city: warehouseNoticeCity },
+              )}
+            </p>
+            <div className="admin-warehouse-dialog-actions">
+              <Button
+                onClick={() => {
+                  setDraft((current) => ({
+                    ...current,
+                    isWarehouse: true,
+                  }));
+                  setWarehouseNoticeCity("");
+                }}
+              >
+                {t("Mark as warehouse")}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => setWarehouseNoticeCity("")}
+              >
+                {t("Close")}
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

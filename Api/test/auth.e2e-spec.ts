@@ -326,6 +326,20 @@ describe('authentication workflow', () => {
     expect(missingWarehouseCity.body.code).toBe('WAREHOUSE_CITY_REQUIRED');
 
     const warehouseCity = `Warehouse City ${randomUUID().slice(0, 8)}`;
+    const rejectedFirstOffice = await request(app)
+      .post('/admin/offices')
+      .set('Authorization', authorization)
+      .send({
+        postIndex: `NO-WH-${randomUUID().slice(0, 8)}`,
+        address: 'First office without warehouse status',
+        city: warehouseCity,
+        isWarehouse: false,
+      })
+      .expect(409);
+    expect(rejectedFirstOffice.body.code).toBe(
+      'FIRST_OFFICE_MUST_BE_WAREHOUSE',
+    );
+
     const createdWarehouseOffice = await request(app)
       .post('/admin/offices')
       .set('Authorization', authorization)
@@ -338,6 +352,19 @@ describe('authentication workflow', () => {
       .expect(201);
     const warehouseOfficeId = createdWarehouseOffice.body.office.id as string;
     expect(createdWarehouseOffice.body.office.isWarehouse).toBe(true);
+
+    const createdRegularOffice = await request(app)
+      .post('/admin/offices')
+      .set('Authorization', authorization)
+      .send({
+        postIndex: `REG-${randomUUID().slice(0, 8)}`,
+        address: '12 Regular Route',
+        city: warehouseCity.toLowerCase(),
+        isWarehouse: false,
+      })
+      .expect(201);
+    const regularOfficeId = createdRegularOffice.body.office.id as string;
+    expect(createdRegularOffice.body.office.isWarehouse).toBe(false);
 
     const duplicateWarehouse = await request(app)
       .post('/admin/offices')
@@ -531,6 +558,10 @@ describe('authentication workflow', () => {
       .expect(200);
     await request(app)
       .delete(`/admin/offices/${officeId}`)
+      .set('Authorization', authorization)
+      .expect(200);
+    await request(app)
+      .delete(`/admin/offices/${regularOfficeId}`)
       .set('Authorization', authorization)
       .expect(200);
     await request(app)
