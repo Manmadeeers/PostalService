@@ -3144,3 +3144,20 @@ a.button:hover {
   outline: 3px solid var(--primary-soft);
   outline-offset: 2px;
 }
+
+.admin-warehouse-dialog {
+  width: min(560px, 100%);
+}
+
+.admin-warehouse-dialog > p {
+  margin: 0;
+  color: var(--soft);
+  line-height: 1.65;
+}
+
+.admin-warehouse-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}

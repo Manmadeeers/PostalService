@@ -239,6 +239,13 @@ export const russianTranslations: Record<string, string> = {
   "Create locations and keep postal indexes, addresses, and contact numbers current.":
     "Создавайте отделения и поддерживайте индексы, адреса и телефоны в актуальном состоянии.",
   Warehouse: "Склад",
+  "Warehouse required": "Необходим склад",
+  "This city needs a warehouse": "В этом городе необходим склад",
+  "There are no warehouses in {city}. The first post office in a city must be marked as a warehouse.":
+    "В городе {city} нет складов. Первое почтовое отделение в городе необходимо отметить как склад.",
+  "Mark as warehouse": "Отметить как склад",
+  "The first post office in a city must be marked as a warehouse":
+    "Первое почтовое отделение в городе необходимо отметить как склад",
   "Also functions as a warehouse": "Также выполняет функцию склада",
   "Warehouse operators can be assigned here.":
     "К этому отделению можно назначать операторов склада.",
