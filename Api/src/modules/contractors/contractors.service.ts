@@ -19,6 +19,7 @@ import {
   type ScheduleRow,
 } from '../../database/schemas/contractor.schema.js';
 import { PostalItemEventSchema } from '../../database/schemas/postal-item-event.schema.js';
+import { PostOfficeSchema } from '../../database/schemas/post-office.schema.js';
 import {
   PostalItemSchema,
   type CarrierStatus,
@@ -96,6 +97,7 @@ export class ContractorsService {
         { declared: routes, scheduled: scheduleRoutes },
       );
     }
+    await this.assertRouteCitiesHaveOffices(routes);
     const passwordHash = await hashPassword(input.password);
     try {
       const application = await this.dataSource.transaction(async (manager) => {
@@ -821,6 +823,7 @@ export class ContractorsService {
         destinationCity,
       })),
     );
+    await this.assertRouteCitiesHaveOffices(routes);
     const generated = await this.dataSource.transaction(async (manager) => {
       const started = await manager
         .getRepository(ContractorFlightSchema)
@@ -1142,6 +1145,44 @@ export class ContractorsService {
       await this.mailService.send(input);
     } catch (error) {
       console.error('Failed to send contractor notification email', error);
+    }
+  }
+
+  private async assertRouteCitiesHaveOffices(
+    routes: Array<{ originCity: string; destinationCity: string }>,
+  ): Promise<void> {
+    const cities = [
+      ...new Map(
+        routes
+          .flatMap(({ originCity, destinationCity }) => [
+            originCity,
+            destinationCity,
+          ])
+          .map((city) => [city.trim().toLocaleLowerCase(), city.trim()]),
+      ).entries(),
+    ];
+    const existing = await this.dataSource
+      .getRepository(PostOfficeSchema)
+      .createQueryBuilder('office')
+      .select('LOWER(BTRIM(office.city))', 'city')
+      .where('office.city IS NOT NULL')
+      .andWhere('LOWER(BTRIM(office.city)) IN (:...cities)', {
+        cities: cities.map(([key]) => key),
+      })
+      .groupBy('LOWER(BTRIM(office.city))')
+      .getRawMany<{ city: string }>();
+    const existingCityKeys = new Set(existing.map(({ city }) => city));
+    const missingCities = cities
+      .filter(([key]) => !existingCityKeys.has(key))
+      .map(([, city]) => city);
+
+    if (missingCities.length > 0) {
+      throw new AppError(
+        422,
+        'Post offices are required in all route cities',
+        'ROUTE_CITY_HAS_NO_POST_OFFICE',
+        { missingCities },
+      );
     }
   }
 

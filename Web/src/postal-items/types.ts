@@ -192,3 +192,16 @@ export function formatWeight(
 export function paymentMethodLabel(method: PaymentMethod): string {
   return method === "card" ? "Card" : "Cash";
 }
+
+export function carrierStatusLabel(
+  status: CarrierAssignment["status"],
+): string {
+  const labels: Record<CarrierAssignment["status"], string> = {
+    awaiting_handover: "Awaiting handover",
+    accepted: "Accepted by carrier",
+    in_transit: "In transit",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+  };
+  return labels[status];
+}

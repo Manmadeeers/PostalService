@@ -75,25 +75,9 @@ export class ContractorAssignmentService {
       .getExists();
 
     if (!exactRouteExists) {
-      const destinationIsServed = await routeRepository
-        .createQueryBuilder('route')
-        .where(
-          'LOWER(BTRIM(route.destinationCity)) = LOWER(BTRIM(:destinationCity))',
-          { destinationCity: destination.city },
-        )
-        .getExists();
-
-      if (!destinationIsServed) {
-        throw new AppError(
-          422,
-          'No suitable contractor is available for this destination',
-          'NO_SUITABLE_CONTRACTOR',
-        );
-      }
-
       throw new AppError(
         422,
-        'No contractor route is available between the selected cities',
+        "There's no suitable route",
         'NO_SUITABLE_CONTRACTOR_ROUTE',
       );
     }
@@ -508,7 +492,6 @@ export class ContractorAssignmentService {
 
 function isAssignmentUnavailable(error: AppError): boolean {
   return (
-    error.code === 'NO_SUITABLE_CONTRACTOR' ||
     error.code === 'NO_SUITABLE_CONTRACTOR_ROUTE' ||
     error.code === 'NO_SUITABLE_CARRIER_FLIGHT'
   );

@@ -9,7 +9,7 @@ export function PostalItemStatusBadge({
   const { t } = useI18n();
   return (
     <span className={`postal-status postal-status-${statusTone(status.code)}`}>
-      {t(status.name || statusLabel(status.code))}
+      {t(statusLabel(status.code))}
     </span>
   );
 }

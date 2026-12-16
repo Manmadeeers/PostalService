@@ -428,6 +428,20 @@ export const russianTranslations: Record<string, string> = {
   "Tracking history": "История отслеживания",
   "Office not specified": "Отделение не указано",
   "Updated by {name}": "Обновил: {name}",
+  "Postal item created by client": "Почтовое отправление создано клиентом",
+  "Postal item registered by post office operator":
+    "Почтовое отправление зарегистрировано оператором отделения",
+  "Cancelled by sender": "Отменено отправителем",
+  "Handed to contractor for flight {flightNumber}":
+    "Передано контрагенту для рейса {flightNumber}",
+  "Carrier flight {flightNumber} departed":
+    "Рейс перевозчика {flightNumber} отправился",
+  "Carrier flight {flightNumber} arrived":
+    "Рейс перевозчика {flightNumber} прибыл",
+  "Carrier flight {flightNumber} departed automatically":
+    "Рейс перевозчика {flightNumber} отправился автоматически",
+  "Carrier flight {flightNumber} arrived automatically":
+    "Рейс перевозчика {flightNumber} прибыл автоматически",
   Accepted: "Принято",
   "In transit": "В пути",
   Cancelled: "Отменено",
@@ -441,10 +455,7 @@ export const russianTranslations: Record<string, string> = {
     "Оператор склада не может регистрировать почтовые отправления",
   "No warehouse is configured in the origin city":
     "В городе отправления не настроен склад",
-  "No suitable contractor is available for this destination":
-    "Для выбранного пункта назначения нет подходящего контрагента",
-  "No contractor route is available between the selected cities":
-    "Между выбранными городами нет маршрута контрагента",
+  "There's no suitable route": "Подходящего маршрута нет",
   "No suitable carrier flight is available for this route":
     "Для выбранного маршрута нет подходящего рейса контрагента",
   Letter: "Письмо",
@@ -550,6 +561,14 @@ export const russianTranslations: Record<string, string> = {
   "Origin city": "Город отправления",
   "Destination city": "Город назначения",
   "Add route": "Добавить маршрут",
+  "Route unavailable": "Маршрут недоступен",
+  "Post offices required": "Необходимы почтовые отделения",
+  "This route cannot be created because there are no post offices in the following cities:":
+    "Маршрут невозможно создать, потому что в следующих городах нет почтовых отделений:",
+  "Ask an administrator to create a post office in each city, then try again.":
+    "Попросите администратора создать почтовое отделение в каждом городе, затем повторите попытку.",
+  "Post offices are required in all route cities":
+    "Почтовые отделения необходимы во всех городах маршрута",
   "Enter different origin and destination cities for every route.":
     "Для каждого маршрута укажите разные города отправления и назначения.",
   "Declared routes must match the routes in the schedule":
