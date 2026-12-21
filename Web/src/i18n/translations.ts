@@ -684,6 +684,14 @@ export const russianTranslations: Record<string, string> = {
   "Assigned carrier": "Назначенный перевозчик",
   "Estimated delivery": "Ожидаемая доставка",
   "Shipping cost": "Стоимость перевозки",
+  "Confirm postal item creation": "Подтвердите создание отправления",
+  "A suitable contractor route has been found. Review the shipping details before proceeding.":
+    "Найден подходящий маршрут перевозчика. Проверьте условия доставки перед продолжением.",
+  "Total shipping cost": "Полная стоимость доставки",
+  Discard: "Отказаться",
+  Proceed: "Продолжить",
+  "The shipping quote has changed. Request a new quote before creating the postal item.":
+    "Условия доставки изменились. Запросите новый расчёт перед созданием отправления.",
   "Postal item {trackingNumber} was created. Carrier: {contractor}, flight {flightNumber}. Shipping cost: {shippingCost}. Estimated delivery: {estimatedDelivery}.":
     "Почтовое отправление {trackingNumber} создано. Контрагент: {contractor}, рейс {flightNumber}. Стоимость доставки: {shippingCost}. Ожидаемая дата доставки: {estimatedDelivery}.",
   "Hand over to carrier": "Передать перевозчику",

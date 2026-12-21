@@ -7,6 +7,7 @@ import {
   ContractorFlightSchema,
   ContractorRouteSchema,
   ContractorSchema,
+  NotificationSchema,
 } from '../src/database/schemas/contractor.schema.js';
 import { PostOfficeSchema } from '../src/database/schemas/post-office.schema.js';
 import { PostalItemTypeSchema } from '../src/database/schemas/postal-item-type.schema.js';
@@ -380,6 +381,14 @@ describe('contractor workflow', () => {
       },
     };
     await request(app)
+      .post('/postal-items/quote')
+      .set('Authorization', bearer(clientToken))
+      .send({
+        ...unavailableRoutePayload,
+        destinationOfficeId: unavailableDestinationOfficeIds[0],
+      })
+      .expect(422);
+    await request(app)
       .post('/postal-items')
       .set('Authorization', bearer(clientToken))
       .send({
@@ -415,24 +424,73 @@ describe('contractor workflow', () => {
         code: 'NO_SUITABLE_CARRIER_FLIGHT',
         message: 'No suitable carrier flight is available for this route',
       });
+    const creationInput = {
+      ...unavailableRoutePayload,
+      destinationOfficeId,
+      recipient: {
+        fullName: 'London Recipient',
+        address: 'London Address',
+      },
+    };
+    const itemRepository = AppDataSource.getRepository(PostalItemSchema);
+    const notificationRepository =
+      AppDataSource.getRepository(NotificationSchema);
+    const carrierUser = await AppDataSource.getRepository(
+      UserSchema,
+    ).findOneByOrFail({
+      email: emails.contractor,
+    });
+    const countItems = () => itemRepository.countBy({ originOfficeId });
+    const countNotifications = () =>
+      notificationRepository.countBy({
+        recipientUserId: carrierUser.id,
+        type: 'postal_item_assigned',
+      });
+    const initialItemCount = await countItems();
+    const initialNotificationCount = await countNotifications();
+    const quoted = await request(app)
+      .post('/postal-items/quote')
+      .set('Authorization', bearer(clientToken))
+      .send(creationInput)
+      .expect(200);
+    expect(quoted.body).toEqual({
+      flightId: nearestFlightId,
+      shippingCost: '55.00',
+      estimatedDeliveryAt: new Date(
+        now + 5 * 24 * 60 * 60 * 1000,
+      ).toISOString(),
+    });
+    expect(await countItems()).toBe(initialItemCount);
+    expect(await countNotifications()).toBe(initialNotificationCount);
+
+    await flightRepository.update(
+      { id: nearestFlightId },
+      { arrivalAt: new Date(now + 6 * 24 * 60 * 60 * 1000) },
+    );
+    await request(app)
+      .post('/postal-items')
+      .set('Authorization', bearer(clientToken))
+      .send({ ...creationInput, confirmedQuote: quoted.body })
+      .expect(409);
+    expect(await countItems()).toBe(initialItemCount);
+    expect(await countNotifications()).toBe(initialNotificationCount);
+
+    const revisedQuote = await request(app)
+      .post('/postal-items/quote')
+      .set('Authorization', bearer(clientToken))
+      .send(creationInput)
+      .expect(200);
     const created = await request(app)
       .post('/postal-items')
       .set('Authorization', bearer(clientToken))
       .send({
-        itemTypeId: itemType.id,
-        originOfficeId,
-        destinationOfficeId,
-        weightGrams: 2000,
-        declaredValue: 10,
-        paymentMethod: 'card',
-        recipient: {
-          fullName: 'London Recipient',
-          address: 'London Address',
-        },
+        ...creationInput,
+        confirmedQuote: revisedQuote.body,
       })
       .expect(201);
     postalItemId = created.body.item.id as string;
     expect(created.body.item.carrierAssignment).toMatchObject({
+      ...revisedQuote.body,
       contractorId,
       status: 'awaiting_handover',
       reward: '55.00',
@@ -463,24 +521,33 @@ describe('contractor workflow', () => {
       .set('Authorization', bearer(warehouseOperatorToken))
       .send({})
       .expect(403);
+    const operatorInput = {
+      senderEmail: emails.client,
+      itemTypeId: itemType.id,
+      destinationOfficeId,
+      weightGrams: 1000,
+      declaredValue: 5,
+      paymentMethod: 'cash',
+      recipient: {
+        fullName: 'Second London Recipient',
+        address: 'Second London Address',
+      },
+    };
+    const operatorQuote = await request(app)
+      .post('/operator/postal-items/quote')
+      .set('Authorization', bearer(operatorToken))
+      .send(operatorInput)
+      .expect(200);
+    expect(await countItems()).toBe(initialItemCount + 1);
+    expect(await countNotifications()).toBe(initialNotificationCount + 1);
     const operatorCreated = await request(app)
       .post('/operator/postal-items')
       .set('Authorization', bearer(operatorToken))
-      .send({
-        senderEmail: emails.client,
-        itemTypeId: itemType.id,
-        destinationOfficeId,
-        weightGrams: 1000,
-        declaredValue: 5,
-        paymentMethod: 'cash',
-        recipient: {
-          fullName: 'Second London Recipient',
-          address: 'Second London Address',
-        },
-      })
+      .send({ ...operatorInput, confirmedQuote: operatorQuote.body })
       .expect(201);
     operatorPostalItemId = operatorCreated.body.item.id as string;
     expect(operatorCreated.body.item.carrierAssignment).toMatchObject({
+      ...operatorQuote.body,
       contractorId,
       status: 'awaiting_handover',
     });

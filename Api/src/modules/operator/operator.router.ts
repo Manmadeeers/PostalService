@@ -50,6 +50,16 @@ export function createOperatorRouter(
   );
 
   router.post(
+    '/postal-items/quote',
+    requireRole('operator'),
+    asyncHandler(async (request, response) => {
+      const operator = requireUser(request.user);
+      const input = parseBody(createOperatorPostalItemSchema, request.body);
+      response.json(await postalItemsService.quoteForOperator(operator, input));
+    }),
+  );
+
+  router.post(
     '/postal-items',
     requireRole('operator'),
     asyncHandler(async (request, response) => {

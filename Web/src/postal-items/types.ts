@@ -17,6 +17,26 @@ export type PostalItemScope = "all" | "sent" | "received";
 export type ItemScope = Exclude<PostalItemScope, "all">;
 export type PaymentMethod = "cash" | "card";
 
+export interface PostalItemQuote {
+  flightId: string;
+  estimatedDeliveryAt: string;
+  shippingCost: string;
+}
+
+export interface PostalItemDraft {
+  itemTypeId: string;
+  destinationOfficeId: string;
+  weightGrams: number;
+  declaredValue: number;
+  paymentMethod: PaymentMethod;
+  recipient: {
+    fullName: string;
+    email: string | null;
+    address: string;
+    phone: string | null;
+  };
+}
+
 export interface PostalItemType {
   id: string;
   code: string;
