@@ -546,8 +546,6 @@ export const russianTranslations: Record<string, string> = {
   "Register a contractor": "Регистрация контрагента",
   "Submit your organization, tariffs, and regular transport schedule for review. Routes will be taken from the XLSX schedule.":
     "Отправьте данные организации, тарифы и регулярное расписание на рассмотрение. Маршруты будут взяты из XLSX-файла.",
-  "Submit your organization, routes, tariffs, and regular transport schedule for review. Declared routes must match the XLSX schedule.":
-    "Отправьте данные организации, маршруты, тарифы и регулярное расписание на рассмотрение. Заявленные маршруты должны совпадать с расписанием XLSX.",
   Organization: "Организация",
   "Organization name": "Название организации",
   "Registration number": "Регистрационный номер",
@@ -556,11 +554,6 @@ export const russianTranslations: Record<string, string> = {
   "Price per kilogram": "Стоимость за килограмм",
   "Price per 100 km": "Стоимость за 100 км",
   "Transport routes": "Маршруты перевозок",
-  "Declared routes must match the routes in the XLSX schedule.":
-    "Заявленные маршруты должны совпадать с маршрутами в расписании XLSX.",
-  "Origin city": "Город отправления",
-  "Destination city": "Город назначения",
-  "Add route": "Добавить маршрут",
   "Route unavailable": "Маршрут недоступен",
   "Post offices required": "Необходимы почтовые отделения",
   "This route cannot be created because there are no post offices in the following cities:":
@@ -569,10 +562,6 @@ export const russianTranslations: Record<string, string> = {
     "Попросите администратора создать почтовое отделение в каждом городе, затем повторите попытку.",
   "Post offices are required in all route cities":
     "Почтовые отделения необходимы во всех городах маршрута",
-  "Enter different origin and destination cities for every route.":
-    "Для каждого маршрута укажите разные города отправления и назначения.",
-  "Declared routes must match the routes in the schedule":
-    "Заявленные маршруты должны совпадать с маршрутами в расписании",
   Remove: "Удалить",
   "Regular schedule": "Регулярное расписание",
   "XLSX schedule": "Расписание XLSX",

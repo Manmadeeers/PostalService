@@ -156,6 +156,20 @@ export async function parseScheduleWorkbook(
   return rows;
 }
 
+export function routesFromSchedule(rows: ScheduleRow[]) {
+  return [
+    ...new Map(
+      rows.map(({ originCity, destinationCity }) => [
+        JSON.stringify([
+          originCity.trim().toLocaleLowerCase(),
+          destinationCity.trim().toLocaleLowerCase(),
+        ]),
+        { originCity, destinationCity },
+      ]),
+    ).values(),
+  ];
+}
+
 function cellValue(value: ExcelJS.CellValue): unknown {
   if (value instanceof Date) {
     return `${String(value.getUTCHours()).padStart(2, '0')}:${String(value.getUTCMinutes()).padStart(2, '0')}`;

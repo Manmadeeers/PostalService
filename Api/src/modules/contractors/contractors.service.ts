@@ -44,7 +44,7 @@ import type {
   UpdateFlightInput,
 } from './contractor.schemas.js';
 import { scheduleDates } from './schedule-dates.js';
-import { parseScheduleWorkbook } from './schedule-xlsx.js';
+import { parseScheduleWorkbook, routesFromSchedule } from './schedule-xlsx.js';
 
 interface UploadedSchedule {
   originalname: string;
@@ -71,32 +71,7 @@ export class ContractorsService {
       );
     }
     const scheduleRows = await parseScheduleWorkbook(file.buffer);
-    const scheduleRoutes = uniqueRoutes(
-      scheduleRows.map(({ originCity, destinationCity }) => ({
-        originCity,
-        destinationCity,
-      })),
-    );
-    const routes = uniqueRoutes(input.routes);
-    const declared = new Set(
-      routes.map((route) => routeKey(route.originCity, route.destinationCity)),
-    );
-    const scheduled = new Set(
-      scheduleRoutes.map((route) =>
-        routeKey(route.originCity, route.destinationCity),
-      ),
-    );
-    if (
-      [...declared].some((route) => !scheduled.has(route)) ||
-      [...scheduled].some((route) => !declared.has(route))
-    ) {
-      throw new AppError(
-        422,
-        'Declared routes must match the routes in the schedule',
-        'SCHEDULE_ROUTES_MISMATCH',
-        { declared: routes, scheduled: scheduleRoutes },
-      );
-    }
+    const routes = routesFromSchedule(scheduleRows);
     await this.assertRouteCitiesHaveOffices(routes);
     const passwordHash = await hashPassword(input.password);
     try {
@@ -304,8 +279,9 @@ export class ContractorsService {
         pricePerKg: application.pricePerKg,
         pricePer100Km: application.pricePer100Km,
       });
+      const routes = routesFromSchedule(application.scheduleRows);
       await manager.getRepository(ContractorRouteSchema).save(
-        application.routes.map((route) => ({
+        routes.map((route) => ({
           contractorId: contractor.id,
           ...route,
         })),
@@ -331,6 +307,7 @@ export class ContractorsService {
         { id },
         {
           status: 'approved',
+          routes,
           reviewComment: input.comment ?? null,
           reviewedBy: adminId,
           reviewedAt: now,
@@ -817,12 +794,7 @@ export class ContractorsService {
   async replaceSchedule(userId: string, file: UploadedSchedule) {
     const rows = await parseScheduleWorkbook(file.buffer);
     const contractor = await this.requireContractor(userId);
-    const routes = uniqueRoutes(
-      rows.map(({ originCity, destinationCity }) => ({
-        originCity,
-        destinationCity,
-      })),
-    );
+    const routes = routesFromSchedule(rows);
     await this.assertRouteCitiesHaveOffices(routes);
     const generated = await this.dataSource.transaction(async (manager) => {
       const started = await manager
@@ -1194,23 +1166,6 @@ export class ContractorsService {
     } = application;
     return safe;
   }
-}
-
-function uniqueRoutes<
-  T extends { originCity: string; destinationCity: string },
->(routes: T[]): T[] {
-  return [
-    ...new Map(
-      routes.map((route) => [
-        routeKey(route.originCity, route.destinationCity),
-        route,
-      ]),
-    ).values(),
-  ];
-}
-
-function routeKey(origin: string, destination: string) {
-  return `${origin.trim().toLocaleLowerCase()}::${destination.trim().toLocaleLowerCase()}`;
 }
 
 function formatDateId(date: Date) {

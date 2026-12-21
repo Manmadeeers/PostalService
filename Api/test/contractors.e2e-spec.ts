@@ -209,15 +209,6 @@ describe('contractor workflow', () => {
       .field('password', password)
       .field('pricePerKg', '2.50')
       .field('pricePer100Km', '5.00')
-      .field(
-        'routes',
-        JSON.stringify([
-          {
-            originCity: cities.withoutOriginOffice,
-            destinationCity: cities.withoutDestinationOffice,
-          },
-        ]),
-      )
       .attach('schedule', missingOfficeSchedule, {
         filename: 'schedule.xlsx',
         contentType:
@@ -246,13 +237,7 @@ describe('contractor workflow', () => {
       .field('phone', '+375290001234')
       .field('password', password)
       .field('pricePerKg', '2.50')
-      .field('pricePer100Km', '5.00')
-      .field(
-        'routes',
-        JSON.stringify([
-          { originCity: cities.origin, destinationCity: cities.destination },
-        ]),
-      )
+      .field('pricePer100Km', '0')
       .attach('schedule', schedule, {
         filename: 'schedule.xlsx',
         contentType:
@@ -260,6 +245,7 @@ describe('contractor workflow', () => {
       })
       .expect(201);
     applicationId = submitted.body.application.id as string;
+    expect(submitted.body.application.pricePer100Km).toBe('0.00');
     expect(submitted.body.application.routes).toEqual([
       { originCity: cities.origin, destinationCity: cities.destination },
     ]);
@@ -271,6 +257,16 @@ describe('contractor workflow', () => {
       .send({ decision: 'approve' })
       .expect(200);
     contractorId = approved.body.contractorId as string;
+    expect(
+      await AppDataSource.getRepository(ContractorRouteSchema).findBy({
+        contractorId,
+      }),
+    ).toEqual([
+      expect.objectContaining({
+        originCity: cities.origin,
+        destinationCity: cities.destination,
+      }),
+    ]);
 
     const flightRepository = AppDataSource.getRepository(
       ContractorFlightSchema,
@@ -344,7 +340,7 @@ describe('contractor workflow', () => {
       id: contractorId,
       organizationName: 'International Carrier',
       pricePerKg: '2.50',
-      pricePer100Km: '5.00',
+      pricePer100Km: '0.00',
     });
 
     const flights = await request(app)
@@ -455,7 +451,7 @@ describe('contractor workflow', () => {
       .expect(200);
     expect(quoted.body).toEqual({
       flightId: nearestFlightId,
-      shippingCost: '55.00',
+      shippingCost: '5.00',
       estimatedDeliveryAt: new Date(
         now + 5 * 24 * 60 * 60 * 1000,
       ).toISOString(),
@@ -493,8 +489,8 @@ describe('contractor workflow', () => {
       ...revisedQuote.body,
       contractorId,
       status: 'awaiting_handover',
-      reward: '55.00',
-      shippingCost: '55.00',
+      reward: '5.00',
+      shippingCost: '5.00',
     });
     expect(created.body.item.carrierAssignment.estimatedDeliveryAt).toBe(
       created.body.item.carrierAssignment.arrivalAt,
@@ -652,6 +648,27 @@ describe('contractor workflow', () => {
     expect(updatedProfile.body.contractor).toMatchObject({
       pricePerKg: '3.00',
       pricePer100Km: '6.00',
+    });
+    const zeroDistanceRequest = await request(app)
+      .post('/contractors/tariff-change-requests')
+      .set('Authorization', bearer(contractorToken))
+      .send({ pricePerKg: 3, pricePer100Km: 0 })
+      .expect(201);
+    expect(zeroDistanceRequest.body.request.proposedPricePer100Km).toBe('0.00');
+    await request(app)
+      .post(
+        `/admin/contractors/tariff-change-requests/${zeroDistanceRequest.body.request.id}/decision`,
+      )
+      .set('Authorization', bearer(adminToken))
+      .send({ decision: 'approve' })
+      .expect(200);
+    const zeroDistanceProfile = await request(app)
+      .get('/contractors/profile')
+      .set('Authorization', bearer(contractorToken))
+      .expect(200);
+    expect(zeroDistanceProfile.body.contractor).toMatchObject({
+      pricePerKg: '3.00',
+      pricePer100Km: '0.00',
     });
     expect(sentMail).toEqual(
       expect.arrayContaining([

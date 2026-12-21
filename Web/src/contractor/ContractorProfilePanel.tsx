@@ -151,7 +151,7 @@ export function ContractorProfilePanel({
             <FormField
               label="Price per 100 km"
               type="number"
-              min="0.01"
+              min="0"
               step="0.01"
               value={pricePer100Km}
               disabled={Boolean(profile.pendingTariffRequest)}
