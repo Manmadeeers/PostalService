@@ -51,6 +51,7 @@ export interface ClientPostOffice {
   address: string;
   phone: string | null;
   city: string | null;
+  isWarehouse: boolean;
 }
 
 export interface PostalItemStatus {

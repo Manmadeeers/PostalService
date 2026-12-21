@@ -42,7 +42,7 @@ the server it runs compiled TypeORM migrations with `migration:run:prod`.
 | `GET` | `/users/me` | Bearer token | Return the current user |
 | `PATCH` | `/users/me` | Bearer token | Update the current user's profile |
 | `GET` | `/postal-items/types` | Client bearer token | List active postal item types |
-| `GET` | `/post-offices` | Client bearer token | List post offices available to clients |
+| `GET` | `/post-offices` | Bearer token | List registered post offices for the directory and postal item creation |
 | `POST` | `/postal-items` | Client bearer token | Create a postal item as the current user |
 | `GET` | `/postal-items` | Client bearer token | List the client's sent and received items |
 | `GET` | `/postal-items/:id` | Participant bearer token | Return an item and its tracking history |

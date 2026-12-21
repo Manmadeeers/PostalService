@@ -78,7 +78,7 @@ export function createPostalItemsRouter(
   return router;
 }
 
-export function createClientPostOfficesRouter(
+export function createPostOfficesRouter(
   dataSource: DataSource,
   environment: Environment,
 ): Router {
@@ -86,7 +86,7 @@ export function createClientPostOfficesRouter(
   const postalItems = new PostalItemsService(dataSource);
   const authenticate = createAuthenticationMiddleware(dataSource, environment);
 
-  router.use(authenticate, requireRole('client'));
+  router.use(authenticate);
   router.get(
     '/',
     asyncHandler(async (_request, response) => {
