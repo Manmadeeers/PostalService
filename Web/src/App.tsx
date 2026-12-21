@@ -9,6 +9,7 @@ import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OperatorDashboardPage } from "./pages/OperatorDashboardPage";
 import { PostalItemsPage } from "./pages/PostalItemsPage";
+import { PostOfficesPage } from "./pages/PostOfficesPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { TrackingPage } from "./pages/TrackingPage";
@@ -46,6 +47,15 @@ function ProtectedPostalItems() {
   }, [isReady, user]);
   if (!isReady || !user || user.role !== "client") return <LoadingScreen />;
   return <PostalItemsPage />;
+}
+
+function ProtectedPostOffices() {
+  const { user, isReady } = useAuth();
+  useEffect(() => {
+    if (isReady && !user) navigate("/login", { replace: true });
+  }, [isReady, user]);
+  if (!isReady || !user) return <LoadingScreen />;
+  return <PostOfficesPage />;
 }
 
 function ProtectedOperator() {
@@ -103,6 +113,7 @@ export function App() {
   if (location.pathname === "/account") return <ProtectedAccount />;
   if (location.pathname === "/admin") return <ProtectedAdmin />;
   if (location.pathname === "/postal-items") return <ProtectedPostalItems />;
+  if (location.pathname === "/post-offices") return <ProtectedPostOffices />;
   if (location.pathname === "/operator") return <ProtectedOperator />;
   if (location.pathname === "/contractor") return <ProtectedContractor />;
 

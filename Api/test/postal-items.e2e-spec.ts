@@ -162,6 +162,7 @@ describe('client postal items', () => {
       ]),
     );
 
+    await request(app).get('/post-offices').expect(401);
     const offices = await request(app)
       .get('/post-offices')
       .set('Authorization', bearer(senderToken))
@@ -172,6 +173,11 @@ describe('client postal items', () => {
         expect.objectContaining({ id: destinationOfficeId }),
       ]),
     );
+    const adminOffices = await request(app)
+      .get('/post-offices')
+      .set('Authorization', bearer(adminToken))
+      .expect(200);
+    expect(adminOffices.body.offices).toEqual(offices.body.offices);
 
     await request(app)
       .post('/postal-items')

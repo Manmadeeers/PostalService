@@ -311,6 +311,19 @@ describe('contractor workflow', () => {
     nearestFlightId = nearestFlight!.id;
 
     const contractorToken = await login(app, emails.contractor, password);
+    const directory = await request(app)
+      .get('/post-offices')
+      .set('Authorization', bearer(contractorToken))
+      .expect(200);
+    expect(directory.body.offices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: originOfficeId, city: cities.origin }),
+        expect.objectContaining({
+          id: destinationOfficeId,
+          city: cities.destination,
+        }),
+      ]),
+    );
     workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
     workbook.worksheets[0]!.getCell(2, 5).value =
       cities.withoutDestinationOffice;

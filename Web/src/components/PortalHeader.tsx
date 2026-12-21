@@ -15,13 +15,18 @@ export interface PortalHeaderLink {
 export function PortalHeader({
   links = [],
   className = "",
+  showPostOfficesLink = true,
 }: {
   links?: PortalHeaderLink[];
   className?: string;
+  showPostOfficesLink?: boolean;
 }) {
   const { logout } = useAuth();
   const { t } = useI18n();
   const [signingOut, setSigningOut] = useState(false);
+  const headerLinks: PortalHeaderLink[] = showPostOfficesLink
+    ? [...links, { label: "Post offices", to: "/post-offices" }]
+    : links;
 
   const signOut = async () => {
     setSigningOut(true);
@@ -36,7 +41,7 @@ export function PortalHeader({
     <header className={`account-header ${className}`}>
       <PostalMark to="/account" />
       <div className="account-header-actions">
-        {links.map((link) => (
+        {headerLinks.map((link) => (
           <AppLink
             key={link.to}
             to={link.to}

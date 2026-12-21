@@ -15,7 +15,7 @@ import { createCurrentUserRouter } from './modules/auth/current-user.router.js';
 import type { MailService } from './modules/mail/mail.service.js';
 import { createOperatorRouter } from './modules/operator/operator.router.js';
 import {
-  createClientPostOfficesRouter,
+  createPostOfficesRouter,
   createPostalItemsRouter,
 } from './modules/postal-items/postal-items.router.js';
 import { createTrackingRouter } from './modules/postal-items/tracking.router.js';
@@ -72,10 +72,7 @@ export function createApp(dependencies: ApplicationDependencies): Express {
   );
   app.use(
     '/post-offices',
-    createClientPostOfficesRouter(
-      dependencies.dataSource,
-      dependencies.environment,
-    ),
+    createPostOfficesRouter(dependencies.dataSource, dependencies.environment),
   );
   app.use('/tracking', createTrackingRouter(dependencies.dataSource));
   app.use(

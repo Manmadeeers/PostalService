@@ -111,6 +111,13 @@ export const russianTranslations: Record<string, string> = {
   Operators: "Операторы",
   "Staff and assignments": "Сотрудники и назначения",
   "Post offices": "Почтовые отделения",
+  "Find registered post offices and their contact details.":
+    "Найдите зарегистрированные почтовые отделения и их контактные данные.",
+  "Search post offices": "Поиск почтовых отделений",
+  "City, postal index, address, or phone": "Город, почтовый индекс, адрес или телефон",
+  "Showing {shown} of {total} post offices": "Показано отделений: {shown} из {total}",
+  "No post offices are registered.": "Почтовые отделения ещё не зарегистрированы.",
+  "Not specified": "Не указано",
   "Postal network": "Почтовая сеть",
   Reports: "Отчёты",
   "Administrative exports": "Административные выгрузки",

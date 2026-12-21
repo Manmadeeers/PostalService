@@ -702,6 +702,8 @@ a.button:hover {
 }
 .account-header-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 10px;
 }
 .account-header .button {
@@ -1196,6 +1198,28 @@ a.button:hover {
   border: 1px solid var(--line);
   border-radius: 13px;
   background: var(--surface-soft);
+}
+.office-directory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.office-directory-filters .field {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.office-directory-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.office-directory-address {
+  grid-column: 1 / -1;
+}
+.office-directory-card .postal-item-number h3,
+.office-directory-card .postal-card-details dd {
+  overflow-wrap: anywhere;
 }
 .postal-item-card > header,
 .public-tracking-result > header,
