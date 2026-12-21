@@ -106,13 +106,7 @@ export class PostalItemsService {
   }
 
   async create(user: RequestUser, input: CreatePostalItemInput) {
-    if (!user.fullName) {
-      throw new AppError(
-        422,
-        'Complete your full name before creating a postal item',
-        'SENDER_PROFILE_INCOMPLETE',
-      );
-    }
+    this.validateSender(user);
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
@@ -139,6 +133,52 @@ export class PostalItemsService {
     operator: RequestUser,
     input: CreateOperatorPostalItemInput,
   ): Promise<string> {
+    const creation = await this.resolveOperatorCreation(operator, input);
+    return this.dataSource.transaction((manager) =>
+      this.createInTransaction(
+        manager,
+        creation.sender,
+        creation.input,
+        operator.id,
+        'Postal item registered by post office operator',
+      ),
+    );
+  }
+
+  async quote(user: RequestUser, input: CreatePostalItemInput) {
+    this.validateSender(user);
+    return this.quoteCreation(input);
+  }
+
+  async quoteForOperator(
+    operator: RequestUser,
+    input: CreateOperatorPostalItemInput,
+  ) {
+    const creation = await this.resolveOperatorCreation(operator, input);
+    return this.quoteCreation(creation.input);
+  }
+
+  private async quoteCreation(input: CreatePostalItemInput) {
+    return this.dataSource.transaction(async (manager) => {
+      await this.validateCreation(manager, input);
+      return this.assignments.quote(manager, input);
+    });
+  }
+
+  private validateSender(user: RequestUser) {
+    if (!user.fullName) {
+      throw new AppError(
+        422,
+        'Complete your full name before creating a postal item',
+        'SENDER_PROFILE_INCOMPLETE',
+      );
+    }
+  }
+
+  private async resolveOperatorCreation(
+    operator: RequestUser,
+    input: CreateOperatorPostalItemInput,
+  ) {
     if (operator.role !== 'operator') {
       throw new AppError(
         403,
@@ -166,21 +206,10 @@ export class PostalItemsService {
       );
     }
     const { senderEmail: _senderEmail, ...postalInput } = input;
-    return this.dataSource.transaction((manager) =>
-      this.createInTransaction(
-        manager,
-        {
-          id: sender.id,
-          email: sender.email,
-          fullName: sender.fullName,
-          address: sender.address,
-          phone: sender.phone,
-        },
-        { ...postalInput, originOfficeId: operator.officeId! },
-        operator.id,
-        'Postal item registered by post office operator',
-      ),
-    );
+    return {
+      sender,
+      input: { ...postalInput, originOfficeId: operator.officeId },
+    };
   }
 
   async list(userId: string, filters: PostalItemListQuery) {
@@ -337,13 +366,10 @@ export class PostalItemsService {
     };
   }
 
-  private async createInTransaction(
+  private async validateCreation(
     manager: EntityManager,
-    user: Pick<RequestUser, 'id' | 'email' | 'fullName' | 'address' | 'phone'>,
     input: CreatePostalItemInput,
-    actorUserId = user.id,
-    creationComment = 'Postal item created by client',
-  ): Promise<string> {
+  ) {
     const itemType = await manager
       .getRepository(PostalItemTypeSchema)
       .findOneBy({ id: input.itemTypeId, isActive: true });
@@ -382,6 +408,18 @@ export class PostalItemsService {
         'POSTAL_ITEM_ROUTE_MUST_DIFFER',
       );
     }
+    return { itemType, originOffice, destinationOffice };
+  }
+
+  private async createInTransaction(
+    manager: EntityManager,
+    user: Pick<RequestUser, 'id' | 'email' | 'fullName' | 'address' | 'phone'>,
+    input: CreatePostalItemInput,
+    actorUserId = user.id,
+    creationComment = 'Postal item created by client',
+  ): Promise<string> {
+    const { itemType, originOffice, destinationOffice } =
+      await this.validateCreation(manager, input);
     const recipientUser = input.recipient.email
       ? await manager.getRepository(UserSchema).findOneBy({
           email: input.recipient.email,
@@ -420,7 +458,13 @@ export class PostalItemsService {
       comment: creationComment,
     });
 
-    await this.assignments.assignNewPostalItem(manager, item);
+    await this.assignments.assignNewPostalItem(
+      manager,
+      item,
+      false,
+      false,
+      input.confirmedQuote,
+    );
 
     return item.id;
   }

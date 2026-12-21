@@ -31,6 +31,15 @@ export function createPostalItemsRouter(
   );
 
   router.post(
+    '/quote',
+    asyncHandler(async (request, response) => {
+      const user = requireUser(request.user);
+      const input = parseBody(createPostalItemSchema, request.body);
+      response.json(await postalItems.quote(user, input));
+    }),
+  );
+
+  router.post(
     '/',
     asyncHandler(async (request, response) => {
       const user = requireUser(request.user);

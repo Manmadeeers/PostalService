@@ -15,13 +15,10 @@ import { AppLink } from "../lib/navigation";
 import type { ContractorApplication } from "../contractor/types";
 import {
   getMissingRouteOfficeCities,
+  type MissingRouteOfficeCity,
   MissingRouteOfficesDialog,
 } from "../contractor/MissingRouteOfficesDialog";
-
-interface RouteDraft {
-  originCity: string;
-  destinationCity: string;
-}
+import { getScheduleUploadErrorMessage } from "../contractor/schedule-errors";
 
 export function ContractorRegistrationPage() {
   const { t } = useI18n();
@@ -34,14 +31,11 @@ export function ContractorRegistrationPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pricePerKg, setPricePerKg] = useState("");
   const [pricePer100Km, setPricePer100Km] = useState("");
-  const [routes, setRoutes] = useState<RouteDraft[]>([
-    { originCity: "", destinationCity: "" },
-  ]);
   const [schedule, setSchedule] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
-  const [missingOfficeCities, setMissingOfficeCities] = useState<string[]>([]);
+  const [missingOfficeCities, setMissingOfficeCities] = useState<MissingRouteOfficeCity[]>([]);
   const [application, setApplication] = useState<ContractorApplication | null>(
     null,
   );
@@ -76,20 +70,6 @@ export function ContractorRegistrationPage() {
       setError(t("Attach a completed XLSX schedule."));
       return;
     }
-    if (
-      routes.some(
-        (route) =>
-          !route.originCity.trim() ||
-          !route.destinationCity.trim() ||
-          route.originCity.trim().toLocaleLowerCase() ===
-            route.destinationCity.trim().toLocaleLowerCase(),
-      )
-    ) {
-      setError(
-        t("Enter different origin and destination cities for every route."),
-      );
-      return;
-    }
     const form = new FormData();
     form.append("organizationName", organizationName);
     form.append("registrationNumber", registrationNumber);
@@ -99,15 +79,6 @@ export function ContractorRegistrationPage() {
     form.append("password", password);
     form.append("pricePerKg", pricePerKg);
     form.append("pricePer100Km", pricePer100Km);
-    form.append(
-      "routes",
-      JSON.stringify(
-        routes.map((route) => ({
-          originCity: route.originCity.trim(),
-          destinationCity: route.destinationCity.trim(),
-        })),
-      ),
-    );
     form.append("schedule", schedule);
     setSubmitting(true);
     try {
@@ -121,7 +92,7 @@ export function ContractorRegistrationPage() {
       if (missingCities) {
         setMissingOfficeCities(missingCities);
       } else {
-        setError(t(getErrorMessage(caught)));
+        setError(getScheduleUploadErrorMessage(caught, t));
       }
     } finally {
       setSubmitting(false);
@@ -153,7 +124,7 @@ export function ContractorRegistrationPage() {
       <FormHeader
         eyebrow="Carrier partnership"
         title="Register a contractor"
-        description="Submit your organization, routes, tariffs, and regular transport schedule for review. Declared routes must match the XLSX schedule."
+        description="Submit your organization, tariffs, and regular transport schedule for review. Routes will be taken from the XLSX schedule."
       />
       <form
         className="auth-form contractor-registration-form"
@@ -248,79 +219,12 @@ export function ContractorRegistrationPage() {
             <FormField
               label="Price per 100 km"
               type="number"
-              min="0.01"
+              min="0"
               step="0.01"
               value={pricePer100Km}
               onChange={(event) => setPricePer100Km(event.target.value)}
               required
             />
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>{t("Transport routes")}</legend>
-          <p className="field-hint">
-            {t("Declared routes must match the routes in the XLSX schedule.")}
-          </p>
-          <div className="contractor-route-editor">
-            {routes.map((route, index) => (
-              <div className="contractor-form-grid" key={index}>
-                <FormField
-                  label="Origin city"
-                  value={route.originCity}
-                  maxLength={120}
-                  onChange={(event) =>
-                    setRoutes((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, originCity: event.target.value }
-                          : item,
-                      ),
-                    )
-                  }
-                  required
-                />
-                <FormField
-                  label="Destination city"
-                  value={route.destinationCity}
-                  maxLength={120}
-                  onChange={(event) =>
-                    setRoutes((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, destinationCity: event.target.value }
-                          : item,
-                      ),
-                    )
-                  }
-                  required
-                />
-                {routes.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={() =>
-                      setRoutes((current) =>
-                        current.filter((_, itemIndex) => itemIndex !== index),
-                      )
-                    }
-                  >
-                    {t("Remove")}
-                  </Button>
-                )}
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                setRoutes((current) => [
-                  ...current,
-                  { originCity: "", destinationCity: "" },
-                ])
-              }
-            >
-              {t("Add route")}
-            </Button>
           </div>
         </fieldset>
         <fieldset>

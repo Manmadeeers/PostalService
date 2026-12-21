@@ -20,6 +20,12 @@ const optionalPhone = z
   .optional()
   .transform((value) => value ?? null);
 
+const postalItemQuoteSchema = z.object({
+  flightId: z.uuid(),
+  estimatedDeliveryAt: z.iso.datetime(),
+  shippingCost: z.string().regex(/^\d+\.\d{2}$/),
+});
+
 export const createPostalItemSchema = z.object({
   itemTypeId: z.uuid(),
   originOfficeId: z.uuid(),
@@ -27,6 +33,7 @@ export const createPostalItemSchema = z.object({
   weightGrams: z.number().int().positive().max(2_147_483_647),
   declaredValue: z.number().finite().min(0).max(9_999_999_999.99),
   paymentMethod: z.enum(POSTAL_ITEM_PAYMENT_METHODS),
+  confirmedQuote: postalItemQuoteSchema.optional(),
   recipient: z.object({
     fullName: z.string().trim().min(1).max(200),
     email: optionalEmail,
@@ -60,6 +67,7 @@ export const trackingNumberParamsSchema = z.object({
 });
 
 export type CreatePostalItemInput = z.infer<typeof createPostalItemSchema>;
+export type PostalItemQuote = z.infer<typeof postalItemQuoteSchema>;
 export type CreateOperatorPostalItemInput = z.infer<
   typeof createOperatorPostalItemSchema
 >;

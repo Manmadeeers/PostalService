@@ -546,8 +546,6 @@ export const russianTranslations: Record<string, string> = {
   "Register a contractor": "Регистрация контрагента",
   "Submit your organization, tariffs, and regular transport schedule for review. Routes will be taken from the XLSX schedule.":
     "Отправьте данные организации, тарифы и регулярное расписание на рассмотрение. Маршруты будут взяты из XLSX-файла.",
-  "Submit your organization, routes, tariffs, and regular transport schedule for review. Declared routes must match the XLSX schedule.":
-    "Отправьте данные организации, маршруты, тарифы и регулярное расписание на рассмотрение. Заявленные маршруты должны совпадать с расписанием XLSX.",
   Organization: "Организация",
   "Organization name": "Название организации",
   "Registration number": "Регистрационный номер",
@@ -556,23 +554,38 @@ export const russianTranslations: Record<string, string> = {
   "Price per kilogram": "Стоимость за килограмм",
   "Price per 100 km": "Стоимость за 100 км",
   "Transport routes": "Маршруты перевозок",
-  "Declared routes must match the routes in the XLSX schedule.":
-    "Заявленные маршруты должны совпадать с маршрутами в расписании XLSX.",
-  "Origin city": "Город отправления",
-  "Destination city": "Город назначения",
-  "Add route": "Добавить маршрут",
   "Route unavailable": "Маршрут недоступен",
   "Post offices required": "Необходимы почтовые отделения",
   "This route cannot be created because there are no post offices in the following cities:":
     "Маршрут невозможно создать, потому что в следующих городах нет почтовых отделений:",
+  "There are no registered post offices in the departure city {city}.":
+    "В городе отправления «{city}» нет зарегистрированных почтовых отделений.",
+  "There are no registered post offices in the arrival city {city}.":
+    "В городе прибытия «{city}» нет зарегистрированных почтовых отделений.",
+  "There are no registered post offices in the city {city}.":
+    "В городе «{city}» нет зарегистрированных почтовых отделений.",
   "Ask an administrator to create a post office in each city, then try again.":
     "Попросите администратора создать почтовое отделение в каждом городе, затем повторите попытку.",
   "Post offices are required in all route cities":
     "Почтовые отделения необходимы во всех городах маршрута",
-  "Enter different origin and destination cities for every route.":
-    "Для каждого маршрута укажите разные города отправления и назначения.",
-  "Declared routes must match the routes in the schedule":
-    "Заявленные маршруты должны совпадать с маршрутами в расписании",
+  "Only .xlsx schedule files are accepted": "Допускаются только файлы расписания .xlsx",
+  "The schedule file exceeds 5 MiB": "Размер файла расписания превышает 5 МиБ",
+  "The schedule upload is invalid": "Некорректная загрузка файла расписания",
+  "An .xlsx schedule file is required": "Необходимо прикрепить файл расписания .xlsx",
+  "The schedule is not a valid .xlsx file": "Файл расписания не является корректным файлом .xlsx",
+  "The schedule workbook is empty": "Файл расписания пуст",
+  "The schedule has missing required columns": "В расписании отсутствуют обязательные столбцы",
+  "The schedule contains invalid rows": "Расписание содержит строки с ошибками",
+  "The schedule must contain at least one flight": "Расписание должно содержать хотя бы один рейс",
+  "Departure city": "Город отправления",
+  "Arrival city": "Город прибытия",
+  "Departure day": "День отправления",
+  "Arrival day": "День прибытия",
+  "Departure time": "Время отправления",
+  "Arrival time": "Время прибытия",
+  "Arrival in current month": "Прибытие в текущем месяце",
+  "Check {fields} in row {row}.": "Проверьте поля «{fields}» в строке {row}.",
+  "Check the values in row {row}.": "Проверьте значения в строке {row}.",
   Remove: "Удалить",
   "Regular schedule": "Регулярное расписание",
   "XLSX schedule": "Расписание XLSX",
@@ -684,6 +697,14 @@ export const russianTranslations: Record<string, string> = {
   "Assigned carrier": "Назначенный перевозчик",
   "Estimated delivery": "Ожидаемая доставка",
   "Shipping cost": "Стоимость перевозки",
+  "Confirm postal item creation": "Подтвердите создание отправления",
+  "A suitable contractor route has been found. Review the shipping details before proceeding.":
+    "Найден подходящий маршрут перевозчика. Проверьте условия доставки перед продолжением.",
+  "Total shipping cost": "Полная стоимость доставки",
+  Discard: "Отказаться",
+  Proceed: "Продолжить",
+  "The shipping quote has changed. Request a new quote before creating the postal item.":
+    "Условия доставки изменились. Запросите новый расчёт перед созданием отправления.",
   "Postal item {trackingNumber} was created. Carrier: {contractor}, flight {flightNumber}. Shipping cost: {shippingCost}. Estimated delivery: {estimatedDelivery}.":
     "Почтовое отправление {trackingNumber} создано. Контрагент: {contractor}, рейс {flightNumber}. Стоимость доставки: {shippingCost}. Ожидаемая дата доставки: {estimatedDelivery}.",
   "Hand over to carrier": "Передать перевозчику",

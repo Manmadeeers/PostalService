@@ -18,8 +18,10 @@ import {
 } from "./types";
 import {
   getMissingRouteOfficeCities,
+  type MissingRouteOfficeCity,
   MissingRouteOfficesDialog,
 } from "./MissingRouteOfficesDialog";
+import { getScheduleUploadErrorMessage } from "./schedule-errors";
 
 const FLIGHT_STATUSES: FlightStatus[] = [
   "scheduled",
@@ -59,7 +61,7 @@ export function ContractorFlightsPanel({
   const [editingId, setEditingId] = useState("");
   const [edit, setEdit] = useState<FlightEdit | null>(null);
   const [schedule, setSchedule] = useState<File | null>(null);
-  const [missingOfficeCities, setMissingOfficeCities] = useState<string[]>([]);
+  const [missingOfficeCities, setMissingOfficeCities] = useState<MissingRouteOfficeCity[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -151,8 +153,11 @@ export function ContractorFlightsPanel({
       "Schedule replaced and affected parcels reassigned.",
       (caught) => {
         const missingCities = getMissingRouteOfficeCities(caught);
-        if (!missingCities) return false;
-        setMissingOfficeCities(missingCities);
+        if (missingCities) {
+          setMissingOfficeCities(missingCities);
+        } else {
+          setError(getScheduleUploadErrorMessage(caught, t));
+        }
         return true;
       },
     );

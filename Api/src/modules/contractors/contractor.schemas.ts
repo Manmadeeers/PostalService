@@ -6,27 +6,11 @@ import {
 } from '../../database/schemas/contractor.schema.js';
 import { CARRIER_STATUSES } from '../../database/schemas/postal-item.schema.js';
 
-const money = z.coerce.number().finite().positive().max(9_999_999_999.99);
-const routeSchema = z
-  .object({
-    originCity: z.string().trim().min(1).max(120),
-    destinationCity: z.string().trim().min(1).max(120),
-  })
-  .refine(
-    (route) =>
-      route.originCity.toLocaleLowerCase() !==
-      route.destinationCity.toLocaleLowerCase(),
-    { message: 'Route cities must be different' },
-  );
+const money = z.coerce.number<string | number>().finite().max(9_999_999_999.99);
+const distanceMoney = z
+  .union([z.number(), z.string().trim().min(1)])
+  .pipe(money.nonnegative());
 
-const routesSchema = z.preprocess((value) => {
-  if (typeof value !== 'string') return value;
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return value;
-  }
-}, z.array(routeSchema).min(1).max(100));
 export const scheduleRowSchema = z
   .object({
     transportType: z.string().trim().min(1).max(80),
@@ -72,9 +56,8 @@ export const createContractorApplicationSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   phone: z.string().trim().min(3).max(32),
   password: z.string().min(12).max(128),
-  pricePerKg: money,
-  pricePer100Km: money,
-  routes: routesSchema,
+  pricePerKg: money.positive(),
+  pricePer100Km: distanceMoney,
 });
 
 export const applicationListQuerySchema = z.object({
@@ -133,8 +116,8 @@ export const updateFlightSchema = z
   });
 
 export const tariffChangeSchema = z.object({
-  pricePerKg: money,
-  pricePer100Km: money,
+  pricePerKg: money.positive(),
+  pricePer100Km: distanceMoney,
 });
 
 export const tariffRequestListQuerySchema = z.object({

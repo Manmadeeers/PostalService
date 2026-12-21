@@ -9,9 +9,12 @@ import { getErrorMessage } from "../lib/api";
 import type {
   ClientPostOffice,
   PaymentMethod,
+  PostalItemDraft,
+  PostalItemQuote,
   PostalItemType,
 } from "../postal-items/types";
 import { formatDateTime } from "../postal-items/types";
+import { PostalItemConfirmationDialog } from "../postal-items/PostalItemConfirmationDialog";
 import type { OperatorPostalItemDetail } from "./types";
 
 interface FormState {
@@ -57,6 +60,10 @@ export function OperatorCreatePostalItem({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [pending, setPending] = useState<{
+    input: PostalItemDraft & { senderEmail: string };
+    quote: PostalItemQuote;
+  } | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -92,6 +99,7 @@ export function OperatorCreatePostalItem({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting || pending) return;
     const weightGrams = Number(form.weightGrams);
     const declaredValue = Number(form.declaredValue);
     if (!Number.isInteger(weightGrams) || weightGrams <= 0) {
@@ -105,24 +113,47 @@ export function OperatorCreatePostalItem({
     setSubmitting(true);
     setError("");
     setMessage("");
+    const input = {
+      senderEmail: form.senderEmail,
+      itemTypeId: form.itemTypeId,
+      destinationOfficeId: form.destinationOfficeId,
+      weightGrams,
+      declaredValue,
+      paymentMethod: form.paymentMethod,
+      recipient: {
+        fullName: form.recipientFullName,
+        email: form.recipientEmail.trim() || null,
+        address: form.recipientAddress,
+        phone: form.recipientPhone.trim() || null,
+      },
+    };
+    try {
+      const quote = await request<PostalItemQuote>(
+        "/operator/postal-items/quote",
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      );
+      setPending({ input, quote });
+    } catch (caught) {
+      setError(t(getErrorMessage(caught)));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const confirm = async () => {
+    if (!pending || submitting) return;
+    setSubmitting(true);
     try {
       const detail = await request<OperatorPostalItemDetail>(
         "/operator/postal-items",
         {
           method: "POST",
           body: JSON.stringify({
-            senderEmail: form.senderEmail,
-            itemTypeId: form.itemTypeId,
-            destinationOfficeId: form.destinationOfficeId,
-            weightGrams,
-            declaredValue,
-            paymentMethod: form.paymentMethod,
-            recipient: {
-              fullName: form.recipientFullName,
-              email: form.recipientEmail.trim() || null,
-              address: form.recipientAddress,
-              phone: form.recipientPhone.trim() || null,
-            },
+            ...pending.input,
+            confirmedQuote: pending.quote,
           }),
         },
       );
@@ -156,6 +187,7 @@ export function OperatorCreatePostalItem({
     } catch (caught) {
       setError(t(getErrorMessage(caught)));
     } finally {
+      setPending(null);
       setSubmitting(false);
     }
   };
@@ -179,7 +211,7 @@ export function OperatorCreatePostalItem({
         <div className="large-loader" />
       ) : (
         <form className="postal-create-form" onSubmit={submit}>
-          <fieldset>
+          <fieldset disabled={submitting || Boolean(pending)}>
             <legend>{t("Sender and item")}</legend>
             <div className="postal-form-grid">
               <FormField
@@ -252,7 +284,7 @@ export function OperatorCreatePostalItem({
               </SelectField>
             </div>
           </fieldset>
-          <fieldset>
+          <fieldset disabled={submitting || Boolean(pending)}>
             <legend>{t("Recipient")}</legend>
             <div className="postal-form-grid postal-recipient-grid">
               <FormField
@@ -293,12 +325,20 @@ export function OperatorCreatePostalItem({
           </fieldset>
           <Button
             type="submit"
-            loading={submitting}
-            disabled={!types.length || !offices.length}
+            loading={submitting && !pending}
+            disabled={!types.length || !offices.length || Boolean(pending)}
           >
             {t("Create a postal item")}
           </Button>
         </form>
+      )}
+      {pending && (
+        <PostalItemConfirmationDialog
+          quote={pending.quote}
+          submitting={submitting}
+          onConfirm={() => void confirm()}
+          onDiscard={() => setPending(null)}
+        />
       )}
     </section>
   );

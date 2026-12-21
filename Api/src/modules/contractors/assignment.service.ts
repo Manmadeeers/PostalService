@@ -12,6 +12,7 @@ import {
 } from '../../database/schemas/postal-item.schema.js';
 import { PostalItemEventSchema } from '../../database/schemas/postal-item-event.schema.js';
 import { AppError } from '../../lib/app-error.js';
+import type { PostalItemQuote } from '../postal-items/postal-items.schemas.js';
 import { scheduleDates } from './schedule-dates.js';
 
 interface FlightCandidateRow {
@@ -26,12 +27,31 @@ interface FlightCandidateRow {
 }
 
 export class ContractorAssignmentService {
-  async assignNewPostalItem(
+  async quote(
     manager: EntityManager,
-    item: PostalItem,
-    preserveClientCost = false,
-    preserveCarrierAcceptance = false,
-  ): Promise<PostalItem> {
+    item: Pick<
+      PostalItem,
+      'originOfficeId' | 'destinationOfficeId' | 'weightGrams'
+    >,
+  ): Promise<PostalItemQuote> {
+    const assignment = await this.findAssignment(manager, item);
+    if (!assignment) {
+      throw new AppError(
+        422,
+        "There's no suitable route",
+        'NO_SUITABLE_CONTRACTOR_ROUTE',
+      );
+    }
+    return assignment.quote;
+  }
+
+  private async findAssignment(
+    manager: EntityManager,
+    item: Pick<
+      PostalItem,
+      'originOfficeId' | 'destinationOfficeId' | 'weightGrams'
+    >,
+  ) {
     await this.ensureUpcomingFlights(manager);
     const origin = await manager
       .getRepository(PostOfficeSchema)
@@ -40,7 +60,7 @@ export class ContractorAssignmentService {
       .getRepository(PostOfficeSchema)
       .findOneBy({ id: item.destinationOfficeId });
     if (!origin?.city || !destination?.city) {
-      return item;
+      return null;
     }
 
     const warehouse = origin.isWarehouse
@@ -143,6 +163,42 @@ export class ContractorAssignmentService {
       candidate.pricePerKg,
       candidate.pricePer100Km,
     );
+    return {
+      candidate,
+      warehouse,
+      quote: {
+        flightId: candidate.id,
+        estimatedDeliveryAt: new Date(candidate.arrivalAt).toISOString(),
+        shippingCost: reward,
+      },
+    };
+  }
+
+  async assignNewPostalItem(
+    manager: EntityManager,
+    item: PostalItem,
+    preserveClientCost = false,
+    preserveCarrierAcceptance = false,
+    confirmedQuote?: PostalItemQuote,
+  ): Promise<PostalItem> {
+    const assignment = await this.findAssignment(manager, item);
+    if (
+      confirmedQuote &&
+      (!assignment ||
+        assignment.quote.flightId !== confirmedQuote.flightId ||
+        assignment.quote.estimatedDeliveryAt !==
+          confirmedQuote.estimatedDeliveryAt ||
+        assignment.quote.shippingCost !== confirmedQuote.shippingCost)
+    ) {
+      throw new AppError(
+        409,
+        'The shipping quote has changed. Request a new quote before creating the postal item.',
+        'SHIPPING_QUOTE_CHANGED',
+      );
+    }
+    if (!assignment) return item;
+    const { candidate, warehouse, quote } = assignment;
+    const reward = quote.shippingCost;
     if (item.contractorId && item.contractorId !== candidate.contractorId) {
       await this.notifyPreviousContractor(manager, item, candidate.id);
     }

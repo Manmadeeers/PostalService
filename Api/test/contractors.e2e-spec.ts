@@ -7,6 +7,7 @@ import {
   ContractorFlightSchema,
   ContractorRouteSchema,
   ContractorSchema,
+  NotificationSchema,
 } from '../src/database/schemas/contractor.schema.js';
 import { PostOfficeSchema } from '../src/database/schemas/post-office.schema.js';
 import { PostalItemTypeSchema } from '../src/database/schemas/postal-item-type.schema.js';
@@ -208,15 +209,6 @@ describe('contractor workflow', () => {
       .field('password', password)
       .field('pricePerKg', '2.50')
       .field('pricePer100Km', '5.00')
-      .field(
-        'routes',
-        JSON.stringify([
-          {
-            originCity: cities.withoutOriginOffice,
-            destinationCity: cities.withoutDestinationOffice,
-          },
-        ]),
-      )
       .attach('schedule', missingOfficeSchedule, {
         filename: 'schedule.xlsx',
         contentType:
@@ -229,6 +221,10 @@ describe('contractor workflow', () => {
         missingCities: [
           cities.withoutOriginOffice,
           cities.withoutDestinationOffice,
+        ],
+        missingRouteCities: [
+          { city: cities.withoutOriginOffice, direction: 'departure' },
+          { city: cities.withoutDestinationOffice, direction: 'arrival' },
         ],
       },
     });
@@ -245,13 +241,7 @@ describe('contractor workflow', () => {
       .field('phone', '+375290001234')
       .field('password', password)
       .field('pricePerKg', '2.50')
-      .field('pricePer100Km', '5.00')
-      .field(
-        'routes',
-        JSON.stringify([
-          { originCity: cities.origin, destinationCity: cities.destination },
-        ]),
-      )
+      .field('pricePer100Km', '0')
       .attach('schedule', schedule, {
         filename: 'schedule.xlsx',
         contentType:
@@ -259,6 +249,7 @@ describe('contractor workflow', () => {
       })
       .expect(201);
     applicationId = submitted.body.application.id as string;
+    expect(submitted.body.application.pricePer100Km).toBe('0.00');
     expect(submitted.body.application.routes).toEqual([
       { originCity: cities.origin, destinationCity: cities.destination },
     ]);
@@ -270,6 +261,16 @@ describe('contractor workflow', () => {
       .send({ decision: 'approve' })
       .expect(200);
     contractorId = approved.body.contractorId as string;
+    expect(
+      await AppDataSource.getRepository(ContractorRouteSchema).findBy({
+        contractorId,
+      }),
+    ).toEqual([
+      expect.objectContaining({
+        originCity: cities.origin,
+        destinationCity: cities.destination,
+      }),
+    ]);
 
     const flightRepository = AppDataSource.getRepository(
       ContractorFlightSchema,
@@ -310,9 +311,10 @@ describe('contractor workflow', () => {
     nearestFlightId = nearestFlight!.id;
 
     const contractorToken = await login(app, emails.contractor, password);
-    workbook.worksheets[0]!.getCell(2, 2).value = cities.withoutOriginOffice;
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
     workbook.worksheets[0]!.getCell(2, 5).value =
       cities.withoutDestinationOffice;
+    workbook.worksheets[0]!.getCell(2, 4).value = 'invalid time';
     const missingOfficeReplacement = Buffer.from(
       await workbook.xlsx.writeBuffer(),
     );
@@ -328,11 +330,47 @@ describe('contractor workflow', () => {
     expect(rejectedReplacement.body).toMatchObject({
       code: 'ROUTE_CITY_HAS_NO_POST_OFFICE',
       details: {
-        missingCities: [
-          cities.withoutOriginOffice,
-          cities.withoutDestinationOffice,
+        missingCities: [cities.withoutDestinationOffice],
+        missingRouteCities: [
+          { city: cities.withoutDestinationOffice, direction: 'arrival' },
         ],
       },
+    });
+
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.withoutOriginOffice;
+    workbook.worksheets[0]!.getCell(2, 5).value = cities.destination;
+    const missingDepartureResponse = await request(app)
+      .put('/contractors/schedule')
+      .set('Authorization', bearer(contractorToken))
+      .attach('schedule', Buffer.from(await workbook.xlsx.writeBuffer()), {
+        filename: 'replacement.xlsx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      .expect(422);
+    expect(missingDepartureResponse.body).toMatchObject({
+      code: 'ROUTE_CITY_HAS_NO_POST_OFFICE',
+      details: {
+        missingCities: [cities.withoutOriginOffice],
+        missingRouteCities: [
+          { city: cities.withoutOriginOffice, direction: 'departure' },
+        ],
+      },
+    });
+
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
+    const invalidRowResponse = await request(app)
+      .put('/contractors/schedule')
+      .set('Authorization', bearer(contractorToken))
+      .attach('schedule', Buffer.from(await workbook.xlsx.writeBuffer()), {
+        filename: 'replacement.xlsx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      .expect(422);
+    expect(invalidRowResponse.body).toMatchObject({
+      code: 'INVALID_SCHEDULE_ROWS',
+      details: [{ row: 2, fields: { departureTime: expect.any(Array) } }],
     });
 
     const profile = await request(app)
@@ -343,7 +381,7 @@ describe('contractor workflow', () => {
       id: contractorId,
       organizationName: 'International Carrier',
       pricePerKg: '2.50',
-      pricePer100Km: '5.00',
+      pricePer100Km: '0.00',
     });
 
     const flights = await request(app)
@@ -380,6 +418,14 @@ describe('contractor workflow', () => {
       },
     };
     await request(app)
+      .post('/postal-items/quote')
+      .set('Authorization', bearer(clientToken))
+      .send({
+        ...unavailableRoutePayload,
+        destinationOfficeId: unavailableDestinationOfficeIds[0],
+      })
+      .expect(422);
+    await request(app)
       .post('/postal-items')
       .set('Authorization', bearer(clientToken))
       .send({
@@ -415,28 +461,77 @@ describe('contractor workflow', () => {
         code: 'NO_SUITABLE_CARRIER_FLIGHT',
         message: 'No suitable carrier flight is available for this route',
       });
+    const creationInput = {
+      ...unavailableRoutePayload,
+      destinationOfficeId,
+      recipient: {
+        fullName: 'London Recipient',
+        address: 'London Address',
+      },
+    };
+    const itemRepository = AppDataSource.getRepository(PostalItemSchema);
+    const notificationRepository =
+      AppDataSource.getRepository(NotificationSchema);
+    const carrierUser = await AppDataSource.getRepository(
+      UserSchema,
+    ).findOneByOrFail({
+      email: emails.contractor,
+    });
+    const countItems = () => itemRepository.countBy({ originOfficeId });
+    const countNotifications = () =>
+      notificationRepository.countBy({
+        recipientUserId: carrierUser.id,
+        type: 'postal_item_assigned',
+      });
+    const initialItemCount = await countItems();
+    const initialNotificationCount = await countNotifications();
+    const quoted = await request(app)
+      .post('/postal-items/quote')
+      .set('Authorization', bearer(clientToken))
+      .send(creationInput)
+      .expect(200);
+    expect(quoted.body).toEqual({
+      flightId: nearestFlightId,
+      shippingCost: '5.00',
+      estimatedDeliveryAt: new Date(
+        now + 5 * 24 * 60 * 60 * 1000,
+      ).toISOString(),
+    });
+    expect(await countItems()).toBe(initialItemCount);
+    expect(await countNotifications()).toBe(initialNotificationCount);
+
+    await flightRepository.update(
+      { id: nearestFlightId },
+      { arrivalAt: new Date(now + 6 * 24 * 60 * 60 * 1000) },
+    );
+    await request(app)
+      .post('/postal-items')
+      .set('Authorization', bearer(clientToken))
+      .send({ ...creationInput, confirmedQuote: quoted.body })
+      .expect(409);
+    expect(await countItems()).toBe(initialItemCount);
+    expect(await countNotifications()).toBe(initialNotificationCount);
+
+    const revisedQuote = await request(app)
+      .post('/postal-items/quote')
+      .set('Authorization', bearer(clientToken))
+      .send(creationInput)
+      .expect(200);
     const created = await request(app)
       .post('/postal-items')
       .set('Authorization', bearer(clientToken))
       .send({
-        itemTypeId: itemType.id,
-        originOfficeId,
-        destinationOfficeId,
-        weightGrams: 2000,
-        declaredValue: 10,
-        paymentMethod: 'card',
-        recipient: {
-          fullName: 'London Recipient',
-          address: 'London Address',
-        },
+        ...creationInput,
+        confirmedQuote: revisedQuote.body,
       })
       .expect(201);
     postalItemId = created.body.item.id as string;
     expect(created.body.item.carrierAssignment).toMatchObject({
+      ...revisedQuote.body,
       contractorId,
       status: 'awaiting_handover',
-      reward: '55.00',
-      shippingCost: '55.00',
+      reward: '5.00',
+      shippingCost: '5.00',
     });
     expect(created.body.item.carrierAssignment.estimatedDeliveryAt).toBe(
       created.body.item.carrierAssignment.arrivalAt,
@@ -463,24 +558,33 @@ describe('contractor workflow', () => {
       .set('Authorization', bearer(warehouseOperatorToken))
       .send({})
       .expect(403);
+    const operatorInput = {
+      senderEmail: emails.client,
+      itemTypeId: itemType.id,
+      destinationOfficeId,
+      weightGrams: 1000,
+      declaredValue: 5,
+      paymentMethod: 'cash',
+      recipient: {
+        fullName: 'Second London Recipient',
+        address: 'Second London Address',
+      },
+    };
+    const operatorQuote = await request(app)
+      .post('/operator/postal-items/quote')
+      .set('Authorization', bearer(operatorToken))
+      .send(operatorInput)
+      .expect(200);
+    expect(await countItems()).toBe(initialItemCount + 1);
+    expect(await countNotifications()).toBe(initialNotificationCount + 1);
     const operatorCreated = await request(app)
       .post('/operator/postal-items')
       .set('Authorization', bearer(operatorToken))
-      .send({
-        senderEmail: emails.client,
-        itemTypeId: itemType.id,
-        destinationOfficeId,
-        weightGrams: 1000,
-        declaredValue: 5,
-        paymentMethod: 'cash',
-        recipient: {
-          fullName: 'Second London Recipient',
-          address: 'Second London Address',
-        },
-      })
+      .send({ ...operatorInput, confirmedQuote: operatorQuote.body })
       .expect(201);
     operatorPostalItemId = operatorCreated.body.item.id as string;
     expect(operatorCreated.body.item.carrierAssignment).toMatchObject({
+      ...operatorQuote.body,
       contractorId,
       status: 'awaiting_handover',
     });
@@ -585,6 +689,27 @@ describe('contractor workflow', () => {
     expect(updatedProfile.body.contractor).toMatchObject({
       pricePerKg: '3.00',
       pricePer100Km: '6.00',
+    });
+    const zeroDistanceRequest = await request(app)
+      .post('/contractors/tariff-change-requests')
+      .set('Authorization', bearer(contractorToken))
+      .send({ pricePerKg: 3, pricePer100Km: 0 })
+      .expect(201);
+    expect(zeroDistanceRequest.body.request.proposedPricePer100Km).toBe('0.00');
+    await request(app)
+      .post(
+        `/admin/contractors/tariff-change-requests/${zeroDistanceRequest.body.request.id}/decision`,
+      )
+      .set('Authorization', bearer(adminToken))
+      .send({ decision: 'approve' })
+      .expect(200);
+    const zeroDistanceProfile = await request(app)
+      .get('/contractors/profile')
+      .set('Authorization', bearer(contractorToken))
+      .expect(200);
+    expect(zeroDistanceProfile.body.contractor).toMatchObject({
+      pricePerKg: '3.00',
+      pricePer100Km: '0.00',
     });
     expect(sentMail).toEqual(
       expect.arrayContaining([

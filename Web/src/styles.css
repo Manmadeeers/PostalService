@@ -1394,6 +1394,46 @@ a.button:hover {
   font: 700 clamp(1.75rem, 4vw, 2.4rem) / 1.1 var(--font-display);
   overflow-wrap: anywhere;
 }
+.postal-dialog.postal-confirmation-dialog {
+  width: min(520px, calc(100% - 36px));
+  min-height: 0;
+  max-height: calc(100vh - 36px);
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.postal-confirmation-dialog::backdrop {
+  background: rgba(5, 12, 20, 0.66);
+}
+.postal-confirmation-dialog > p {
+  margin: 0;
+  color: var(--soft);
+  line-height: 1.6;
+}
+.postal-confirmation-quote {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  margin: 20px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.postal-confirmation-quote dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.postal-confirmation-quote dd {
+  margin: 5px 0 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.postal-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
 .postal-detail-summary {
   display: grid;
   grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.3fr);
@@ -3173,8 +3213,7 @@ a.button:hover {
 }
 
 .contractor-route-missing-cities {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 0.6rem;
   margin: 1rem 0;
   padding: 0;
@@ -3184,10 +3223,11 @@ a.button:hover {
 .contractor-route-missing-cities li {
   padding: 0.45rem 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 10px;
   color: var(--ink);
   background: var(--surface-soft);
-  font-weight: 750;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .contractor-route-office-dialog-actions {

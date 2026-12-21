@@ -10,9 +10,12 @@ import type {
   ClientPostOffice,
   PaymentMethod,
   PostalItemDetail,
+  PostalItemDraft,
+  PostalItemQuote,
   PostalItemType,
 } from "./types";
 import { useI18n } from "../i18n/I18nContext";
+import { PostalItemConfirmationDialog } from "./PostalItemConfirmationDialog";
 
 interface FormState {
   itemTypeId: string;
@@ -56,6 +59,10 @@ export function CreatePostalItemForm({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [pending, setPending] = useState<{
+    input: PostalItemDraft & { originOfficeId: string };
+    quote: PostalItemQuote;
+  } | null>(null);
 
   useEffect(() => {
     const loadReferences = async () => {
@@ -94,6 +101,7 @@ export function CreatePostalItemForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting || pending || !senderReady) return;
     setError("");
     const weightGrams = Number(form.weightGrams);
     const declaredValue = Number(form.declaredValue);
@@ -106,23 +114,43 @@ export function CreatePostalItemForm({
       return;
     }
 
+    const input = {
+      itemTypeId: form.itemTypeId,
+      originOfficeId: form.originOfficeId,
+      destinationOfficeId: form.destinationOfficeId,
+      weightGrams,
+      declaredValue,
+      paymentMethod: form.paymentMethod,
+      recipient: {
+        fullName: form.recipientFullName,
+        email: form.recipientEmail.trim() || null,
+        address: form.recipientAddress,
+        phone: form.recipientPhone.trim() || null,
+      },
+    };
+    setSubmitting(true);
+    try {
+      const quote = await request<PostalItemQuote>("/postal-items/quote", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      setPending({ input, quote });
+    } catch (caught) {
+      setError(t(getErrorMessage(caught)));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const confirm = async () => {
+    if (!pending || submitting) return;
     setSubmitting(true);
     try {
       const detail = await request<PostalItemDetail>("/postal-items", {
         method: "POST",
         body: JSON.stringify({
-          itemTypeId: form.itemTypeId,
-          originOfficeId: form.originOfficeId,
-          destinationOfficeId: form.destinationOfficeId,
-          weightGrams,
-          declaredValue,
-          paymentMethod: form.paymentMethod,
-          recipient: {
-            fullName: form.recipientFullName,
-            email: form.recipientEmail.trim() || null,
-            address: form.recipientAddress,
-            phone: form.recipientPhone.trim() || null,
-          },
+          ...pending.input,
+          confirmedQuote: pending.quote,
         }),
       });
       setForm((current) => ({
@@ -136,6 +164,7 @@ export function CreatePostalItemForm({
     } catch (caught) {
       setError(t(getErrorMessage(caught)));
     } finally {
+      setPending(null);
       setSubmitting(false);
     }
   };
@@ -178,7 +207,7 @@ export function CreatePostalItemForm({
 
       {!loading && !unavailable && (
         <form className="postal-create-form" onSubmit={submit}>
-          <fieldset>
+          <fieldset disabled={submitting || Boolean(pending)}>
             <legend>{t("Item")}</legend>
             <div className="postal-form-grid">
               <SelectField
@@ -234,7 +263,7 @@ export function CreatePostalItemForm({
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset disabled={submitting || Boolean(pending)}>
             <legend>{t("Route")}</legend>
             <div className="postal-form-grid postal-form-grid-two">
               <SelectField
@@ -270,7 +299,7 @@ export function CreatePostalItemForm({
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset disabled={submitting || Boolean(pending)}>
             <legend>{t("Recipient")}</legend>
             <div className="postal-form-grid postal-recipient-grid">
               <FormField
@@ -325,11 +354,23 @@ export function CreatePostalItemForm({
           </fieldset>
 
           <div className="postal-create-actions">
-            <Button type="submit" loading={submitting} disabled={!senderReady}>
+            <Button
+              type="submit"
+              loading={submitting && !pending}
+              disabled={!senderReady || Boolean(pending)}
+            >
               {t("Create postal item")}
             </Button>
           </div>
         </form>
+      )}
+      {pending && (
+        <PostalItemConfirmationDialog
+          quote={pending.quote}
+          submitting={submitting}
+          onConfirm={() => void confirm()}
+          onDiscard={() => setPending(null)}
+        />
       )}
     </section>
   );
