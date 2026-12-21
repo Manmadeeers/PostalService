@@ -16,6 +16,8 @@
     "migration:revert": "typeorm-ts-node-esm migration:revert -d src/database/data-source.ts",
     "migration:show": "typeorm-ts-node-esm migration:show -d src/database/data-source.ts",
     "user:promote-admin": "tsx src/commands/promote-admin.ts",
+    "seed:demo": "tsx src/commands/seed-demo.ts",
+    "seed:demo:prod": "node dist/commands/seed-demo.js",
     "lint": "oxlint --type-aware src/ test/",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
