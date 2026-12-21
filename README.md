@@ -102,11 +102,13 @@ The API runs at `http://127.0.0.1:3000`, the web client at
 ## Demo data
 
 The optional demo seed works on Linux and Windows and preserves existing
-records. It creates realistic sample data for six Belarusian cities, including
-36 clients, 12 postal operators, an administrator, three approved contractors,
-a pending application and tariff request, carrier schedules, and 110 tracked
-postal items with different delivery statuses. Existing city warehouses are
-reused. The names, contact details, and postal records are fictional.
+records. It creates realistic sample data for six Belarusian cities and eight
+European capitals (Warsaw, Vilnius, Riga, Berlin, Prague, Vienna, Paris, and
+London). The dataset includes 84 clients, 28 postal operators, an
+administrator, five approved contractors, a pending application and tariff
+request, domestic and international carrier schedules, and 286 tracked postal
+items with different delivery statuses. Existing city warehouses are reused.
+The names, contact details, and postal records are fictional.
 
 With Docker running, execute from the repository root in either Bash or
 PowerShell:
@@ -124,13 +126,15 @@ npm run seed:demo
 ```
 
 Both commands run pending database migrations and populate the demo records
-in a single transaction. Running the seed again preserves the original
-records and passwords. The first run prints a randomly generated shared
+in a single transaction. Running the seed again adds any missing seed data
+groups and preserves existing records and passwords. The first run prints a randomly generated shared
 initial password for the demo accounts, including
 `admin@postal-demo.example`, `client01@postal-demo.example`,
 `operator.minsk@postal-demo.example`,
-`warehouse.minsk@postal-demo.example`, and `carrier1@postal-demo.example`.
-To use the same password on another computer, supply it explicitly, for example:
+`warehouse.minsk@postal-demo.example`, `carrier1@postal-demo.example`,
+and `carrier4@postal-demo.example` (international carrier).
+To use the same password when extending a previously seeded database or
+on another computer, supply it explicitly, for example:
 
 ```bash
 docker compose exec -e DEMO_SEED_PASSWORD="your-demo-password" api npm run seed:demo:prod

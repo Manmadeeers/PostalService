@@ -44,7 +44,20 @@ import {
 
 const EMAIL_DOMAIN = 'postal-demo.example';
 const HOUR = 60 * 60 * 1000;
-const CITY_DATA = [
+interface CityDefinition {
+  key: string;
+  name: string;
+  index: number | [string, string];
+  office: string;
+  warehouse: string;
+  residential: string;
+  operator: string;
+  warehouseOperator: string;
+  distance: number;
+  phonePrefix?: string;
+}
+
+const CITY_DATA: CityDefinition[] = [
   {
     key: 'minsk',
     name: 'Минск',
@@ -113,6 +126,105 @@ const CITY_DATA = [
   },
 ];
 
+const EUROPEAN_CITIES: CityDefinition[] = [
+  {
+    key: 'warsaw',
+    name: 'Варшава',
+    index: ['00-970', '00-971'],
+    office: 'ul. Marszałkowska 45',
+    warehouse: 'ul. Towarowa 18',
+    residential: 'ul. Puławska',
+    operator: 'Anna Kowalska',
+    warehouseOperator: 'Piotr Zieliński',
+    distance: 550,
+    phonePrefix: '+4800000',
+  },
+  {
+    key: 'vilnius',
+    name: 'Вильнюс',
+    index: ['LT-01970', 'LT-01971'],
+    office: 'Gedimino pr. 28',
+    warehouse: 'Panerių g. 15',
+    residential: 'Kalvarijų g.',
+    operator: 'Austėja Petrauskaitė',
+    warehouseOperator: 'Tomas Kazlauskas',
+    distance: 190,
+    phonePrefix: '+3700000',
+  },
+  {
+    key: 'riga',
+    name: 'Рига',
+    index: ['LV-1090', 'LV-1091'],
+    office: 'Brīvības iela 62',
+    warehouse: 'Maskavas iela 22',
+    residential: 'Krišjāņa Barona iela',
+    operator: 'Laura Ozola',
+    warehouseOperator: 'Jānis Bērziņš',
+    distance: 480,
+    phonePrefix: '+3710000',
+  },
+  {
+    key: 'berlin',
+    name: 'Берлин',
+    index: ['10970', '10971'],
+    office: 'Friedrichstraße 88',
+    warehouse: 'Industriestraße 19',
+    residential: 'Torstraße',
+    operator: 'Sophie Weber',
+    warehouseOperator: 'Thomas Hoffmann',
+    distance: 1120,
+    phonePrefix: '+49000000',
+  },
+  {
+    key: 'prague',
+    name: 'Прага',
+    index: ['110 90', '110 91'],
+    office: 'Václavské náměstí 24',
+    warehouse: 'Průmyslová 16',
+    residential: 'Vinohradská',
+    operator: 'Petra Nováková',
+    warehouseOperator: 'Martin Černý',
+    distance: 1250,
+    phonePrefix: '+42000000',
+  },
+  {
+    key: 'vienna',
+    name: 'Вена',
+    index: ['1190', '1191'],
+    office: 'Mariahilfer Straße 54',
+    warehouse: 'Industriestraße 32',
+    residential: 'Landstraßer Hauptstraße',
+    operator: 'Julia Gruber',
+    warehouseOperator: 'Michael Huber',
+    distance: 1350,
+    phonePrefix: '+4300000',
+  },
+  {
+    key: 'paris',
+    name: 'Париж',
+    index: ['75970', '75971'],
+    office: 'rue de Rivoli 86',
+    warehouse: 'rue du Chevaleret 21',
+    residential: 'boulevard Voltaire',
+    operator: 'Camille Laurent',
+    warehouseOperator: 'Julien Moreau',
+    distance: 2120,
+    phonePrefix: '+3300000',
+  },
+  {
+    key: 'london',
+    name: 'Лондон',
+    index: ['SW1A 0QX', 'SW1A 0QY'],
+    office: 'Strand 38',
+    warehouse: 'Commercial Road 120',
+    residential: 'Baker Street',
+    operator: 'Emily Wilson',
+    warehouseOperator: 'Daniel Hughes',
+    distance: 2350,
+    phonePrefix: '+44000000',
+  },
+];
+
 const CLIENT_NAMES = [
   'Анна Ковалёва',
   'Алексей Морозов',
@@ -150,6 +262,54 @@ const CLIENT_NAMES = [
   'Антон Костюк',
   'Людмила Ярош',
   'Виктор Карпов',
+  'Zofia Wiśniewska',
+  'Michał Lewandowski',
+  'Katarzyna Wójcik',
+  'Adam Kamiński',
+  'Ewa Nowak',
+  'Paweł Mazur',
+  'Ieva Jankauskaitė',
+  'Lukas Stankevičius',
+  'Rūta Vaitkutė',
+  'Darius Žukauskas',
+  'Gabija Balčiūnaitė',
+  'Mantas Paulauskas',
+  'Ieva Kalniņa',
+  'Edgars Liepiņš',
+  'Kristīne Jansone',
+  'Roberts Vītols',
+  'Elīna Siliņa',
+  'Mārtiņš Eglītis',
+  'Lena Fischer',
+  'Jonas Schneider',
+  'Anna Müller',
+  'Felix Bauer',
+  'Clara Wagner',
+  'Max Richter',
+  'Tereza Dvořáková',
+  'Jakub Procházka',
+  'Eliška Králová',
+  'Pavel Svoboda',
+  'Lucie Veselá',
+  'Tomáš Horák',
+  'Lisa Steiner',
+  'Florian Maier',
+  'Hannah Berger',
+  'David Leitner',
+  'Sarah Wolf',
+  'Lukas Moser',
+  'Emma Dubois',
+  'Louis Bernard',
+  'Chloé Petit',
+  'Hugo Robert',
+  'Léa Richard',
+  'Antoine Thomas',
+  'Olivia Brown',
+  'James Taylor',
+  'Amelia Clark',
+  'Oliver Walker',
+  'Grace Thompson',
+  'Noah Martin',
 ];
 
 const CARRIER_DATA = [
@@ -173,6 +333,20 @@ const CARRIER_DATA = [
     transport: 'Грузовой автомобиль',
     kg: '2.80',
     distance: '2.75',
+  },
+  {
+    name: 'ООО «Европа Транс»',
+    contact: 'Андрей Воронцов',
+    transport: 'Грузовой автомобиль',
+    kg: '4.20',
+    distance: '2.60',
+  },
+  {
+    name: 'ООО «Континенталь Карго»',
+    contact: 'Наталья Станкевич',
+    transport: 'Грузовой автомобиль',
+    kg: '5.10',
+    distance: '3.10',
   },
 ];
 
@@ -223,8 +397,8 @@ function dateOffset(date: Date, hours: number): Date {
   return new Date(date.getTime() + hours * HOUR);
 }
 
-function demoPhone(number: number): string {
-  return `+37529000${String(number).padStart(4, '0')}`;
+function demoPhone(number: number, prefix = '+37529000'): string {
+  return `${prefix}${String(number).padStart(4, '0')}`;
 }
 
 async function createUser(
@@ -259,13 +433,16 @@ async function createUser(
 async function createOffice(
   manager: EntityManager,
   now: Date,
-  city: (typeof CITY_DATA)[number],
+  city: CityDefinition,
   warehouse: boolean,
   phone: string,
 ): Promise<PostOffice> {
   const kind = warehouse ? 'warehouse' : 'office';
   const repository = manager.getRepository(PostOfficeSchema);
-  const preferredIndex = String(city.index + (warehouse ? 0 : 1));
+  const preferredIndex =
+    typeof city.index === 'number'
+      ? String(city.index + (warehouse ? 0 : 1))
+      : city.index[warehouse ? 0 : 1];
   const postIndex = (await repository.existsBy({ postIndex: preferredIndex }))
     ? `DEMO-${preferredIndex}`
     : preferredIndex;
@@ -287,10 +464,13 @@ async function seedCities(
   manager: EntityManager,
   password: string,
   now: Date,
+  definitions: CityDefinition[],
+  indexOffset = 0,
 ): Promise<City[]> {
   const repository = manager.getRepository(PostOfficeSchema);
   const cities: City[] = [];
-  for (const [index, city] of CITY_DATA.entries()) {
+  for (const [position, city] of definitions.entries()) {
+    const index = indexOffset + position;
     const warehouse =
       (await repository
         .createQueryBuilder('office')
@@ -299,13 +479,19 @@ async function seedCities(
           city: city.name,
         })
         .getOne()) ??
-      (await createOffice(manager, now, city, true, demoPhone(100 + index)));
+      (await createOffice(
+        manager,
+        now,
+        city,
+        true,
+        demoPhone(100 + index, city.phonePrefix),
+      ));
     const office = await createOffice(
       manager,
       now,
       city,
       false,
-      demoPhone(200 + index),
+      demoPhone(200 + index, city.phonePrefix),
     );
     const operator = await createUser(
       manager,
@@ -314,7 +500,7 @@ async function seedCities(
       `operator.${city.key}`,
       'operator',
       city.operator,
-      demoPhone(300 + index),
+      demoPhone(300 + index, city.phonePrefix),
       null,
       office.id,
     );
@@ -325,7 +511,7 @@ async function seedCities(
       `warehouse.${city.key}`,
       'warehouse_operator',
       city.warehouseOperator,
-      demoPhone(400 + index),
+      demoPhone(400 + index, city.phonePrefix),
       null,
       warehouse.id,
     );
@@ -340,7 +526,7 @@ async function seedCities(
           `client${String(number).padStart(2, '0')}`,
           'client',
           CLIENT_NAMES[number - 1]!,
-          demoPhone(500 + number),
+          demoPhone(500 + number, city.phonePrefix),
           `${city.name}, ${city.residential}, ${person * 3 + 9}, кв. ${person * 7 + 4}`,
           null,
           dateOffset(now, -24 * (60 + person + index)),
@@ -361,39 +547,80 @@ async function seedCities(
   return cities;
 }
 
-function routesForCities(cities: City[]): Route[] {
-  const hub = cities[0]!;
-  return cities.slice(1).flatMap((city, index) => [
+async function loadSeededMinsk(manager: EntityManager): Promise<City> {
+  const users = manager.getRepository(UserSchema);
+  const offices = manager.getRepository(PostOfficeSchema);
+  const operator = await users.findOneByOrFail({
+    id: demoId('user/operator.minsk'),
+  });
+  const warehouseOperator = await users.findOneByOrFail({
+    id: demoId('user/warehouse.minsk'),
+  });
+  const clients: User[] = [];
+  for (let index = 1; index <= 6; index += 1) {
+    clients.push(
+      await users.findOneByOrFail({
+        id: demoId(`user/client${String(index).padStart(2, '0')}`),
+      }),
+    );
+  }
+  return {
+    key: 'minsk',
+    name: 'Минск',
+    distance: 0,
+    office: await offices.findOneByOrFail({ id: operator.officeId! }),
+    warehouse: await offices.findOneByOrFail({
+      id: warehouseOperator.officeId!,
+    }),
+    operator,
+    warehouseOperator,
+    clients,
+  };
+}
+
+function routesForCities(
+  hub: City,
+  cities: City[],
+  carrierIndices: number[],
+): Route[] {
+  return cities.flatMap((city, index) => [
     {
       key: `${hub.key}-${city.key}`,
       origin: hub,
       destination: city,
       distanceKm: city.distance,
-      carrierIndex: index % CARRIER_DATA.length,
+      carrierIndex: carrierIndices[index % carrierIndices.length]!,
     },
     {
       key: `${city.key}-${hub.key}`,
       origin: city,
       destination: hub,
       distanceKm: city.distance,
-      carrierIndex: index % CARRIER_DATA.length,
+      carrierIndex: carrierIndices[index % carrierIndices.length]!,
     },
   ]);
 }
 
 function scheduleRows(routes: Route[], transportType: string): ScheduleRow[] {
-  return routes.map((route, index) => ({
-    transportType,
-    originCity: route.origin.name,
-    destinationCity: route.destination.name,
-    departureDay: 4 + index * 3,
-    departureTime: '08:00',
-    arrivalDay: 4 + index * 3,
-    arrivalTime: '15:00',
-    arrivalInCurrentMonth: true,
-    distanceKm: route.distanceKm,
-    maxWeightGrams: 250_000,
-  }));
+  return routes.map((route, index) => {
+    const departureDay = 4 + index * 3;
+    const arrivalHour =
+      route.carrierIndex >= 3
+        ? 8 + Math.max(4, Math.ceil(route.distanceKm / 55)) + 4
+        : 15;
+    return {
+      transportType,
+      originCity: route.origin.name,
+      destinationCity: route.destination.name,
+      departureDay,
+      departureTime: '08:00',
+      arrivalDay: departureDay + Math.floor(arrivalHour / 24),
+      arrivalTime: `${String(arrivalHour % 24).padStart(2, '0')}:00`,
+      arrivalInCurrentMonth: true,
+      distanceKm: route.distanceKm,
+      maxWeightGrams: 250_000,
+    };
+  });
 }
 
 async function scheduleWorkbook(rows: ScheduleRow[]): Promise<Buffer> {
@@ -425,13 +652,19 @@ async function seedCarriers(
   now: Date,
   admin: User,
   routes: Route[],
-): Promise<Contractor[]> {
-  const carriers: Contractor[] = [];
-  for (const [index, data] of CARRIER_DATA.entries()) {
+): Promise<Map<number, Contractor>> {
+  const carriers = new Map<number, Contractor>();
+  const carrierIndices = [
+    ...new Set(routes.map((route) => route.carrierIndex)),
+  ];
+  for (const index of carrierIndices) {
+    const data = CARRIER_DATA[index]!;
     const key = `carrier${index + 1}`;
+    const registrationNumber =
+      index < 3 ? `DEMO-BY-100${index + 1}` : `DEMO-EU-200${index - 2}`;
     const id = demoId(`contractor/${key}`);
     const applicationId = demoId(`application/${key}`);
-    const appliedAt = dateOffset(now, -24 * (55 - index * 5));
+    const appliedAt = dateOffset(now, -24 * (index < 3 ? 55 - index * 5 : 65));
     const reviewedAt = dateOffset(appliedAt, 24);
     const user = await createUser(
       manager,
@@ -455,7 +688,7 @@ async function seedCarriers(
     await manager.getRepository(ContractorApplicationSchema).insert({
       id: applicationId,
       organizationName: data.name,
-      registrationNumber: `DEMO-BY-100${index + 1}`,
+      registrationNumber,
       contactPerson: data.contact,
       email: user.email,
       phone: user.phone!,
@@ -478,7 +711,7 @@ async function seedCarriers(
       userId: user.id,
       applicationId,
       organizationName: data.name,
-      registrationNumber: `DEMO-BY-100${index + 1}`,
+      registrationNumber,
       contactPerson: data.contact,
       phone: user.phone!,
       pricePerKg: data.kg,
@@ -515,7 +748,7 @@ async function seedCarriers(
       createdAt: reviewedAt,
     });
     await new ContractorAssignmentService().ensureUpcomingFlights(manager, id);
-    carriers.push(contractor);
+    carriers.set(index, contractor);
   }
   return carriers;
 }
@@ -602,7 +835,9 @@ async function seedRouteFlights(
   contractor: Contractor,
   index: number,
 ) {
-  const duration = Math.max(4, Math.ceil(route.distanceKm / 55));
+  const duration =
+    Math.max(4, Math.ceil(route.distanceKm / 55)) +
+    (route.carrierIndex >= 3 ? 4 : 0);
   const departures = {
     scheduled: dateOffset(now, 24 + index * 2),
     in_transit: dateOffset(now, -1.5),
@@ -874,63 +1109,120 @@ async function main() {
   await AppDataSource.runMigrations();
   const seeded = await AppDataSource.transaction(async (manager) => {
     await manager.query('SELECT pg_advisory_xact_lock(1796500000)');
-    if (
-      (await manager
-        .getRepository(UserSchema)
-        .existsBy({ id: demoId('user/admin') })) ||
-      (await manager
-        .getRepository(PostOfficeSchema)
-        .existsBy({ id: demoId('office/minsk/office') }))
-    ) {
-      return false;
-    }
+    const users = manager.getRepository(UserSchema);
+    const offices = manager.getRepository(PostOfficeSchema);
     const now = new Date();
-    const admin = await createUser(
-      manager,
-      password,
-      now,
-      'admin',
-      'admin',
-      'Александр Ковалёв',
-      demoPhone(1),
-    );
-    const cities = await seedCities(manager, password, now);
-    const routes = routesForCities(cities);
-    const carriers = await seedCarriers(manager, password, now, admin, routes);
-    await seedPendingApplication(
-      manager,
-      password,
-      now,
-      admin,
-      routes,
-      carriers[0]!,
-    );
-    for (const [index, route] of routes.entries()) {
-      await seedItems(
-        manager,
-        now,
-        route,
-        carriers[route.carrierIndex]!,
-        index,
-      );
+    const domesticExists =
+      (await users.existsBy({ id: demoId('user/admin') })) ||
+      (await offices.existsBy({ id: demoId('office/minsk/office') }));
+    const europeanExists =
+      (await users.existsBy({ id: demoId('user/carrier4') })) ||
+      (await offices.existsBy({ id: demoId('office/warsaw/office') }));
+    if (domesticExists && europeanExists) {
+      return { domestic: false, european: false };
     }
-    return true;
+
+    const admin = domesticExists
+      ? await users.findOneByOrFail({ id: demoId('user/admin') })
+      : await createUser(
+          manager,
+          password,
+          now,
+          'admin',
+          'admin',
+          'Александр Ковалёв',
+          demoPhone(1),
+        );
+    if (!domesticExists) {
+      const cities = await seedCities(manager, password, now, CITY_DATA);
+      const routes = routesForCities(cities[0]!, cities.slice(1), [0, 1, 2]);
+      const carriers = await seedCarriers(
+        manager,
+        password,
+        now,
+        admin,
+        routes,
+      );
+      await seedPendingApplication(
+        manager,
+        password,
+        now,
+        admin,
+        routes,
+        carriers.get(0)!,
+      );
+      for (const [index, route] of routes.entries()) {
+        await seedItems(
+          manager,
+          now,
+          route,
+          carriers.get(route.carrierIndex)!,
+          index,
+        );
+      }
+    }
+
+    if (!europeanExists) {
+      const hub = await loadSeededMinsk(manager);
+      const cities = await seedCities(
+        manager,
+        password,
+        now,
+        EUROPEAN_CITIES,
+        CITY_DATA.length,
+      );
+      const routes = routesForCities(hub, cities, [3, 4]);
+      const carriers = await seedCarriers(
+        manager,
+        password,
+        now,
+        admin,
+        routes,
+      );
+      const routeOffset = (CITY_DATA.length - 1) * 2;
+      for (const [index, route] of routes.entries()) {
+        await seedItems(
+          manager,
+          now,
+          route,
+          carriers.get(route.carrierIndex)!,
+          routeOffset + index,
+        );
+      }
+    }
+    return { domestic: !domesticExists, european: !europeanExists };
   });
-  if (!seeded) {
+  if (!seeded.domestic && !seeded.european) {
     console.log(
       'Demo data is already present. Existing records and passwords were preserved.',
     );
     return;
   }
+  if (seeded.domestic) {
+    console.log(
+      'Domestic demo data created: 6 cities, 36 clients, 12 operators, 1 admin, 3 contractors, 1 pending application, and 110 postal items.',
+    );
+  }
+  if (seeded.european) {
+    console.log(
+      'European demo data created: 8 capitals, 48 clients, 16 operators, 2 contractors, and 176 international postal items.',
+    );
+  }
   console.log(
-    'Demo data created: 6 cities, 36 clients, 12 operators, 1 admin, 3 contractors, 1 pending application, 110 postal items, and their flights and tracking histories.',
+    `Shared initial password for newly created demo accounts: ${password}`,
   );
-  console.log(`Demo accounts (shared initial password: ${password}):`);
-  console.log(`  Administrator: admin@${EMAIL_DOMAIN}`);
-  console.log(`  Client: client01@${EMAIL_DOMAIN}`);
-  console.log(`  Operator: operator.minsk@${EMAIL_DOMAIN}`);
-  console.log(`  Warehouse operator: warehouse.minsk@${EMAIL_DOMAIN}`);
-  console.log(`  Contractor: carrier1@${EMAIL_DOMAIN}`);
+  if (seeded.domestic) {
+    console.log(`  Administrator: admin@${EMAIL_DOMAIN}`);
+    console.log(`  Client: client01@${EMAIL_DOMAIN}`);
+    console.log(`  Operator: operator.minsk@${EMAIL_DOMAIN}`);
+    console.log(`  Warehouse operator: warehouse.minsk@${EMAIL_DOMAIN}`);
+    console.log(`  Contractor: carrier1@${EMAIL_DOMAIN}`);
+  }
+  if (seeded.european) {
+    console.log(`  European client: client37@${EMAIL_DOMAIN}`);
+    console.log(`  International contractor: carrier4@${EMAIL_DOMAIN}`);
+    console.log(`  International contractor: carrier5@${EMAIL_DOMAIN}`);
+  }
 }
 
 try {
