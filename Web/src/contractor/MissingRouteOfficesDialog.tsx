@@ -3,7 +3,12 @@ import { Button } from "../components/Button";
 import { useI18n } from "../i18n/I18nContext";
 import { ApiError } from "../lib/api";
 
-export function getMissingRouteOfficeCities(error: unknown): string[] | null {
+export interface MissingRouteOfficeCity {
+  city: string;
+  direction: "departure" | "arrival" | null;
+}
+
+export function getMissingRouteOfficeCities(error: unknown): MissingRouteOfficeCity[] | null {
   if (
     !(error instanceof ApiError) ||
     error.code !== "ROUTE_CITY_HAS_NO_POST_OFFICE" ||
@@ -12,11 +17,26 @@ export function getMissingRouteOfficeCities(error: unknown): string[] | null {
   ) {
     return null;
   }
-  const missingCities = (error.details as { missingCities?: unknown })
-    .missingCities;
+  const { missingRouteCities, missingCities } = error.details as {
+    missingRouteCities?: unknown;
+    missingCities?: unknown;
+  };
+  if (
+    Array.isArray(missingRouteCities) &&
+    missingRouteCities.length > 0 &&
+    missingRouteCities.every(
+      (entry): entry is MissingRouteOfficeCity =>
+        Boolean(entry) &&
+        typeof entry.city === "string" &&
+        (entry.direction === "departure" || entry.direction === "arrival"),
+    )
+  ) {
+    return missingRouteCities;
+  }
   return Array.isArray(missingCities) &&
+    missingCities.length > 0 &&
     missingCities.every((city): city is string => typeof city === "string")
-    ? missingCities
+    ? missingCities.map((city) => ({ city, direction: null }))
     : null;
 }
 
@@ -24,7 +44,7 @@ export function MissingRouteOfficesDialog({
   cities,
   onClose,
 }: {
-  cities: string[];
+  cities: MissingRouteOfficeCity[];
   onClose(): void;
 }) {
   const { t } = useI18n();
@@ -74,8 +94,17 @@ export function MissingRouteOfficesDialog({
           )}
         </p>
         <ul className="contractor-route-missing-cities">
-          {cities.map((city) => (
-            <li key={city}>{city}</li>
+          {cities.map(({ city, direction }) => (
+            <li key={JSON.stringify([city, direction])}>
+              {t(
+                direction === "departure"
+                  ? "There are no registered post offices in the departure city {city}."
+                  : direction === "arrival"
+                    ? "There are no registered post offices in the arrival city {city}."
+                    : "There are no registered post offices in the city {city}.",
+                { city },
+              )}
+            </li>
           ))}
         </ul>
         <p>

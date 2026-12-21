@@ -3,6 +3,11 @@ import { AppError } from '../../lib/app-error.js';
 import { scheduleRowSchema } from './contractor.schemas.js';
 import type { ScheduleRow } from '../../database/schemas/contractor.schema.js';
 
+export interface ScheduleRouteCity {
+  city: string;
+  direction: 'departure' | 'arrival';
+}
+
 const COLUMNS = [
   { header: 'Тип транспорта', key: 'transportType', width: 20 },
   { header: 'Город отправления', key: 'originCity', width: 22 },
@@ -78,6 +83,7 @@ export async function createScheduleTemplate(): Promise<Buffer> {
 
 export async function parseScheduleWorkbook(
   buffer: Buffer,
+  validateRouteCities?: (cities: ScheduleRouteCity[]) => Promise<void>,
 ): Promise<ScheduleRow[]> {
   const workbook = new ExcelJS.Workbook();
   try {
@@ -113,6 +119,7 @@ export async function parseScheduleWorkbook(
   }
 
   const rows: ScheduleRow[] = [];
+  const routeCities: ScheduleRouteCity[] = [];
   const issues: Array<{ row: number; fields: unknown }> = [];
   for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
     const row = worksheet.getRow(rowNumber);
@@ -120,6 +127,18 @@ export async function parseScheduleWorkbook(
     const values: Record<string, unknown> = {};
     for (const [column, key] of headers)
       values[key] = cellValue(row.getCell(column).value);
+    const originCity = scheduleRowSchema.shape.originCity.safeParse(
+      values.originCity,
+    );
+    const destinationCity = scheduleRowSchema.shape.destinationCity.safeParse(
+      values.destinationCity,
+    );
+    if (originCity.success) {
+      routeCities.push({ city: originCity.data, direction: 'departure' });
+    }
+    if (destinationCity.success) {
+      routeCities.push({ city: destinationCity.data, direction: 'arrival' });
+    }
     values.departureTime = scheduleTime(values.departureTime);
     values.arrivalTime = scheduleTime(values.arrivalTime);
     values.arrivalInCurrentMonth = scheduleBoolean(
@@ -137,6 +156,9 @@ export async function parseScheduleWorkbook(
     } else {
       rows.push(result.data);
     }
+  }
+  if (routeCities.length > 0) {
+    await validateRouteCities?.(routeCities);
   }
   if (issues.length > 0) {
     throw new AppError(

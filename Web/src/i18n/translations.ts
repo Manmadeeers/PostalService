@@ -558,10 +558,34 @@ export const russianTranslations: Record<string, string> = {
   "Post offices required": "Необходимы почтовые отделения",
   "This route cannot be created because there are no post offices in the following cities:":
     "Маршрут невозможно создать, потому что в следующих городах нет почтовых отделений:",
+  "There are no registered post offices in the departure city {city}.":
+    "В городе отправления «{city}» нет зарегистрированных почтовых отделений.",
+  "There are no registered post offices in the arrival city {city}.":
+    "В городе прибытия «{city}» нет зарегистрированных почтовых отделений.",
+  "There are no registered post offices in the city {city}.":
+    "В городе «{city}» нет зарегистрированных почтовых отделений.",
   "Ask an administrator to create a post office in each city, then try again.":
     "Попросите администратора создать почтовое отделение в каждом городе, затем повторите попытку.",
   "Post offices are required in all route cities":
     "Почтовые отделения необходимы во всех городах маршрута",
+  "Only .xlsx schedule files are accepted": "Допускаются только файлы расписания .xlsx",
+  "The schedule file exceeds 5 MiB": "Размер файла расписания превышает 5 МиБ",
+  "The schedule upload is invalid": "Некорректная загрузка файла расписания",
+  "An .xlsx schedule file is required": "Необходимо прикрепить файл расписания .xlsx",
+  "The schedule is not a valid .xlsx file": "Файл расписания не является корректным файлом .xlsx",
+  "The schedule workbook is empty": "Файл расписания пуст",
+  "The schedule has missing required columns": "В расписании отсутствуют обязательные столбцы",
+  "The schedule contains invalid rows": "Расписание содержит строки с ошибками",
+  "The schedule must contain at least one flight": "Расписание должно содержать хотя бы один рейс",
+  "Departure city": "Город отправления",
+  "Arrival city": "Город прибытия",
+  "Departure day": "День отправления",
+  "Arrival day": "День прибытия",
+  "Departure time": "Время отправления",
+  "Arrival time": "Время прибытия",
+  "Arrival in current month": "Прибытие в текущем месяце",
+  "Check {fields} in row {row}.": "Проверьте поля «{fields}» в строке {row}.",
+  "Check the values in row {row}.": "Проверьте значения в строке {row}.",
   Remove: "Удалить",
   "Regular schedule": "Регулярное расписание",
   "XLSX schedule": "Расписание XLSX",

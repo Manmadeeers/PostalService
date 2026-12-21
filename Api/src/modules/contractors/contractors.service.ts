@@ -44,7 +44,11 @@ import type {
   UpdateFlightInput,
 } from './contractor.schemas.js';
 import { scheduleDates } from './schedule-dates.js';
-import { parseScheduleWorkbook, routesFromSchedule } from './schedule-xlsx.js';
+import {
+  parseScheduleWorkbook,
+  routesFromSchedule,
+  type ScheduleRouteCity,
+} from './schedule-xlsx.js';
 
 interface UploadedSchedule {
   originalname: string;
@@ -70,9 +74,10 @@ export class ContractorsService {
         'SCHEDULE_FILE_REQUIRED',
       );
     }
-    const scheduleRows = await parseScheduleWorkbook(file.buffer);
+    const scheduleRows = await parseScheduleWorkbook(file.buffer, (cities) =>
+      this.assertRouteCitiesHaveOffices(cities),
+    );
     const routes = routesFromSchedule(scheduleRows);
-    await this.assertRouteCitiesHaveOffices(routes);
     const passwordHash = await hashPassword(input.password);
     try {
       const application = await this.dataSource.transaction(async (manager) => {
@@ -792,10 +797,11 @@ export class ContractorsService {
   }
 
   async replaceSchedule(userId: string, file: UploadedSchedule) {
-    const rows = await parseScheduleWorkbook(file.buffer);
     const contractor = await this.requireContractor(userId);
+    const rows = await parseScheduleWorkbook(file.buffer, (cities) =>
+      this.assertRouteCitiesHaveOffices(cities),
+    );
     const routes = routesFromSchedule(rows);
-    await this.assertRouteCitiesHaveOffices(routes);
     const generated = await this.dataSource.transaction(async (manager) => {
       const started = await manager
         .getRepository(ContractorFlightSchema)
@@ -1121,39 +1127,47 @@ export class ContractorsService {
   }
 
   private async assertRouteCitiesHaveOffices(
-    routes: Array<{ originCity: string; destinationCity: string }>,
+    routeCities: ScheduleRouteCity[],
   ): Promise<void> {
-    const cities = [
-      ...new Map(
-        routes
-          .flatMap(({ originCity, destinationCity }) => [
-            originCity,
-            destinationCity,
-          ])
-          .map((city) => [city.trim().toLocaleLowerCase(), city.trim()]),
-      ).entries(),
-    ];
+    const cities = new Map(
+      routeCities.map(({ city }) => [city.toLocaleLowerCase(), city]),
+    );
     const existing = await this.dataSource
       .getRepository(PostOfficeSchema)
       .createQueryBuilder('office')
       .select('LOWER(BTRIM(office.city))', 'city')
       .where('office.city IS NOT NULL')
       .andWhere('LOWER(BTRIM(office.city)) IN (:...cities)', {
-        cities: cities.map(([key]) => key),
+        cities: [...cities.keys()],
       })
       .groupBy('LOWER(BTRIM(office.city))')
       .getRawMany<{ city: string }>();
     const existingCityKeys = new Set(existing.map(({ city }) => city));
-    const missingCities = cities
+    const missingCities = [...cities]
       .filter(([key]) => !existingCityKeys.has(key))
       .map(([, city]) => city);
 
     if (missingCities.length > 0) {
+      const missingRouteCities = [
+        ...new Map(
+          routeCities
+            .filter(
+              ({ city }) => !existingCityKeys.has(city.toLocaleLowerCase()),
+            )
+            .map((routeCity) => [
+              JSON.stringify([
+                routeCity.direction,
+                routeCity.city.toLocaleLowerCase(),
+              ]),
+              routeCity,
+            ]),
+        ).values(),
+      ];
       throw new AppError(
         422,
         'Post offices are required in all route cities',
         'ROUTE_CITY_HAS_NO_POST_OFFICE',
-        { missingCities },
+        { missingCities, missingRouteCities },
       );
     }
   }

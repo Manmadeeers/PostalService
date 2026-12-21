@@ -222,6 +222,10 @@ describe('contractor workflow', () => {
           cities.withoutOriginOffice,
           cities.withoutDestinationOffice,
         ],
+        missingRouteCities: [
+          { city: cities.withoutOriginOffice, direction: 'departure' },
+          { city: cities.withoutDestinationOffice, direction: 'arrival' },
+        ],
       },
     });
 
@@ -307,9 +311,10 @@ describe('contractor workflow', () => {
     nearestFlightId = nearestFlight!.id;
 
     const contractorToken = await login(app, emails.contractor, password);
-    workbook.worksheets[0]!.getCell(2, 2).value = cities.withoutOriginOffice;
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
     workbook.worksheets[0]!.getCell(2, 5).value =
       cities.withoutDestinationOffice;
+    workbook.worksheets[0]!.getCell(2, 4).value = 'invalid time';
     const missingOfficeReplacement = Buffer.from(
       await workbook.xlsx.writeBuffer(),
     );
@@ -325,11 +330,47 @@ describe('contractor workflow', () => {
     expect(rejectedReplacement.body).toMatchObject({
       code: 'ROUTE_CITY_HAS_NO_POST_OFFICE',
       details: {
-        missingCities: [
-          cities.withoutOriginOffice,
-          cities.withoutDestinationOffice,
+        missingCities: [cities.withoutDestinationOffice],
+        missingRouteCities: [
+          { city: cities.withoutDestinationOffice, direction: 'arrival' },
         ],
       },
+    });
+
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.withoutOriginOffice;
+    workbook.worksheets[0]!.getCell(2, 5).value = cities.destination;
+    const missingDepartureResponse = await request(app)
+      .put('/contractors/schedule')
+      .set('Authorization', bearer(contractorToken))
+      .attach('schedule', Buffer.from(await workbook.xlsx.writeBuffer()), {
+        filename: 'replacement.xlsx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      .expect(422);
+    expect(missingDepartureResponse.body).toMatchObject({
+      code: 'ROUTE_CITY_HAS_NO_POST_OFFICE',
+      details: {
+        missingCities: [cities.withoutOriginOffice],
+        missingRouteCities: [
+          { city: cities.withoutOriginOffice, direction: 'departure' },
+        ],
+      },
+    });
+
+    workbook.worksheets[0]!.getCell(2, 2).value = cities.origin;
+    const invalidRowResponse = await request(app)
+      .put('/contractors/schedule')
+      .set('Authorization', bearer(contractorToken))
+      .attach('schedule', Buffer.from(await workbook.xlsx.writeBuffer()), {
+        filename: 'replacement.xlsx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      .expect(422);
+    expect(invalidRowResponse.body).toMatchObject({
+      code: 'INVALID_SCHEDULE_ROWS',
+      details: [{ row: 2, fields: { departureTime: expect.any(Array) } }],
     });
 
     const profile = await request(app)

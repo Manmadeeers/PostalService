@@ -3213,8 +3213,7 @@ a.button:hover {
 }
 
 .contractor-route-missing-cities {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 0.6rem;
   margin: 1rem 0;
   padding: 0;
@@ -3224,10 +3223,11 @@ a.button:hover {
 .contractor-route-missing-cities li {
   padding: 0.45rem 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 10px;
   color: var(--ink);
   background: var(--surface-soft);
-  font-weight: 750;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .contractor-route-office-dialog-actions {

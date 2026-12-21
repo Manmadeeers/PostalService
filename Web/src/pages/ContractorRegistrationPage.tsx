@@ -15,8 +15,10 @@ import { AppLink } from "../lib/navigation";
 import type { ContractorApplication } from "../contractor/types";
 import {
   getMissingRouteOfficeCities,
+  type MissingRouteOfficeCity,
   MissingRouteOfficesDialog,
 } from "../contractor/MissingRouteOfficesDialog";
+import { getScheduleUploadErrorMessage } from "../contractor/schedule-errors";
 
 export function ContractorRegistrationPage() {
   const { t } = useI18n();
@@ -33,7 +35,7 @@ export function ContractorRegistrationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
-  const [missingOfficeCities, setMissingOfficeCities] = useState<string[]>([]);
+  const [missingOfficeCities, setMissingOfficeCities] = useState<MissingRouteOfficeCity[]>([]);
   const [application, setApplication] = useState<ContractorApplication | null>(
     null,
   );
@@ -90,7 +92,7 @@ export function ContractorRegistrationPage() {
       if (missingCities) {
         setMissingOfficeCities(missingCities);
       } else {
-        setError(t(getErrorMessage(caught)));
+        setError(getScheduleUploadErrorMessage(caught, t));
       }
     } finally {
       setSubmitting(false);
