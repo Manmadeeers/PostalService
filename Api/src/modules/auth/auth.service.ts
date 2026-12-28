@@ -1,15 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import {
-  DataSource,
-  IsNull,
-  Not,
-  QueryFailedError,
-  type EntityManager,
-} from 'typeorm';
+import { DataSource, IsNull, Not, QueryFailedError } from 'typeorm';
 import type { Environment } from '../../config/environment.js';
 import { AuthSessionSchema } from '../../database/schemas/auth-session.schema.js';
-import { EmailVerificationTokenSchema } from '../../database/schemas/email-verification-token.schema.js';
 import { PasswordResetTokenSchema } from '../../database/schemas/password-reset-token.schema.js';
 import { PostalItemSchema } from '../../database/schemas/postal-item.schema.js';
 import { UserSchema, type User } from '../../database/schemas/user.schema.js';
@@ -28,7 +21,6 @@ const dummyPasswordHash = hashPassword('not a real user password');
 
 export class AuthService {
   private readonly refreshTokenTtlMilliseconds: number;
-  private readonly emailVerificationTtlMilliseconds: number;
   private readonly passwordResetTtlMilliseconds: number;
 
   constructor(
@@ -38,8 +30,6 @@ export class AuthService {
   ) {
     this.refreshTokenTtlMilliseconds =
       environment.JWT_REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000;
-    this.emailVerificationTtlMilliseconds =
-      environment.EMAIL_VERIFICATION_TTL_HOURS * 60 * 60 * 1000;
     this.passwordResetTtlMilliseconds =
       environment.PASSWORD_RESET_TTL_MINUTES * 60 * 1000;
   }
@@ -48,32 +38,33 @@ export class AuthService {
     const passwordHash = await hashPassword(input.password);
 
     try {
-      const { user, verificationToken } = await this.dataSource.transaction(
+      const registeredUser = await this.dataSource.transaction(
         async (manager) => {
           const user = await manager.getRepository(UserSchema).save({
             email: input.email,
             passwordHash,
-            emailVerifiedAt: null,
             role: 'client',
             fullName: input.fullName ?? null,
             address: input.address ?? null,
             phone: input.phone ?? null,
           });
-          const verificationToken = await this.replaceVerificationToken(
-            user.id,
-            manager,
-          );
 
-          return { user, verificationToken };
+          await manager
+            .createQueryBuilder()
+            .update(PostalItemSchema)
+            .set({ recipientUserId: user.id })
+            .where('"recipient_user_id" IS NULL')
+            .andWhere('LOWER("recipient_email") = LOWER(:email)', {
+              email: user.email,
+            })
+            .execute();
+          return user;
         },
       );
 
-      await this.sendVerificationEmail(user.email, verificationToken);
-
       return {
-        user: this.toAuthenticatedUser(user),
-        message:
-          'Registration successful. Check your email to verify your account' as const,
+        user: this.toAuthenticatedUser(registeredUser),
+        message: 'Registration successful' as const,
       };
     } catch (error: unknown) {
       if (this.isUniqueEmailViolation(error)) {
@@ -85,92 +76,6 @@ export class AuthService {
       }
       throw error;
     }
-  }
-
-  async confirmEmail(token: string) {
-    const tokenHash = hashToken(token);
-
-    await this.dataSource.transaction(async (manager) => {
-      const verification = await manager
-        .getRepository(EmailVerificationTokenSchema)
-        .createQueryBuilder('verification')
-        .setLock('pessimistic_write')
-        .where('verification.tokenHash = :tokenHash', { tokenHash })
-        .getOne();
-
-      if (!verification) {
-        throw this.invalidVerificationToken();
-      }
-      if (verification.consumedAt) {
-        return;
-      }
-      if (verification.expiresAt.getTime() <= Date.now()) {
-        throw this.invalidVerificationToken();
-      }
-
-      const user = await manager
-        .getRepository(UserSchema)
-        .findOneBy({ id: verification.userId });
-      if (!user) {
-        throw this.invalidVerificationToken();
-      }
-
-      const confirmedAt = new Date();
-      await manager
-        .getRepository(UserSchema)
-        .update({ id: verification.userId }, { emailVerifiedAt: confirmedAt });
-      await manager
-        .getRepository(EmailVerificationTokenSchema)
-        .update({ id: verification.id }, { consumedAt: confirmedAt });
-      await manager
-        .createQueryBuilder()
-        .update(PostalItemSchema)
-        .set({ recipientUserId: user.id })
-        .where('"recipient_user_id" IS NULL')
-        .andWhere('LOWER("recipient_email") = LOWER(:email)', {
-          email: user.email,
-        })
-        .execute();
-    });
-
-    return { message: 'Email confirmed' as const };
-  }
-
-  async resendVerificationEmail(email: string) {
-    const response = {
-      message:
-        'If an unverified account exists for that email, a verification link has been sent' as const,
-    };
-    const user = await this.findUserByEmail(email);
-
-    if (!user || user.emailVerifiedAt) {
-      return response;
-    }
-
-    const token = await this.dataSource.transaction(async (manager) => {
-      const lockedUser = await manager
-        .getRepository(UserSchema)
-        .createQueryBuilder('user')
-        .setLock('pessimistic_write')
-        .where('user.id = :userId', { userId: user.id })
-        .getOne();
-
-      if (!lockedUser || lockedUser.emailVerifiedAt) {
-        return null;
-      }
-
-      return this.replaceVerificationToken(user.id, manager);
-    });
-
-    if (token) {
-      try {
-        await this.sendVerificationEmail(user.email, token);
-      } catch (error: unknown) {
-        console.error('Failed to resend verification email', error);
-      }
-    }
-
-    return response;
   }
 
   async login(input: LoginInput): Promise<AuthenticationResult> {
@@ -185,13 +90,6 @@ export class AuthService {
         401,
         'Invalid email or password',
         'INVALID_CREDENTIALS',
-      );
-    }
-    if (!user.emailVerifiedAt) {
-      throw new AppError(
-        403,
-        'Email address is not verified',
-        'EMAIL_NOT_VERIFIED',
       );
     }
 
@@ -233,13 +131,6 @@ export class AuthService {
         .findOneBy({ id: session.userId });
       if (!user) {
         throw this.invalidRefreshToken();
-      }
-      if (!user.emailVerifiedAt) {
-        throw new AppError(
-          403,
-          'Email address is not verified',
-          'EMAIL_NOT_VERIFIED',
-        );
       }
 
       const rotatedRefreshToken = createOpaqueToken();
@@ -426,24 +317,6 @@ export class AuthService {
     };
   }
 
-  private async replaceVerificationToken(
-    userId: string,
-    manager: EntityManager,
-  ): Promise<string> {
-    const repository = manager.getRepository(EmailVerificationTokenSchema);
-    const token = createOpaqueToken();
-
-    await repository.delete({ userId });
-    await repository.save({
-      userId,
-      tokenHash: hashToken(token),
-      expiresAt: new Date(Date.now() + this.emailVerificationTtlMilliseconds),
-      consumedAt: null,
-    });
-
-    return token;
-  }
-
   private async findUserByEmail(email: string): Promise<User | null> {
     return this.dataSource.getRepository(UserSchema).findOneBy({ email });
   }
@@ -463,30 +336,12 @@ export class AuthService {
     return {
       id: user.id,
       email: user.email,
-      emailVerified: user.emailVerifiedAt !== null,
       role: user.role,
       fullName: user.fullName,
       address: user.address,
       phone: user.phone,
       officeId: user.officeId,
     };
-  }
-
-  private async sendVerificationEmail(
-    email: string,
-    token: string,
-  ): Promise<void> {
-    const verificationUrl = new URL(this.environment.EMAIL_VERIFICATION_URL);
-    verificationUrl.searchParams.set('token', token);
-    const url = verificationUrl.toString();
-    const htmlUrl = url.replaceAll('&', '&amp;');
-
-    await this.mailService.send({
-      to: email,
-      subject: 'Verify your Postal Service email address',
-      text: `Verify your Postal Service email address by opening this link: ${url}`,
-      html: `<p>Welcome to Postal Service.</p><p><a href="${htmlUrl}">Verify your email address</a></p>`,
-    });
   }
 
   private async sendPasswordResetEmail(
@@ -504,14 +359,6 @@ export class AuthService {
       text: `Reset your Postal Service password by opening this link: ${url}`,
       html: `<p>We received a request to reset your Postal Service password.</p><p><a href="${htmlUrl}">Reset your password</a></p><p>If you did not request this, you can ignore this email.</p>`,
     });
-  }
-
-  private invalidVerificationToken(): AppError {
-    return new AppError(
-      400,
-      'Invalid or expired email verification token',
-      'INVALID_EMAIL_VERIFICATION_TOKEN',
-    );
   }
 
   private invalidRefreshToken(): AppError {

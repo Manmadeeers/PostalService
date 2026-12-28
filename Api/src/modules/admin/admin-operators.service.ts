@@ -42,7 +42,6 @@ export class AdminOperatorsService {
         return manager.getRepository(UserSchema).save({
           email: input.email,
           passwordHash,
-          emailVerifiedAt: new Date(),
           role: input.role,
           fullName: input.fullName,
           address: input.address ?? null,

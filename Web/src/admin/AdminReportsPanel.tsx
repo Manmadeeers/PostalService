@@ -82,7 +82,7 @@ export function AdminReportsPanel({
         <span className="form-eyebrow">{t("Every export includes")}</span>
         <div className="report-content-grid">
           <article><strong>{t("Role summary")}</strong><p>{t("Counts for clients, operators, support staff, and administrators.")}</p></article>
-          <article><strong>{t("User directory")}</strong><p>{t("Profile identity, role, verification state, and office assignment.")}</p></article>
+          <article><strong>{t("User directory")}</strong><p>{t("Profile identity, role, and office assignment.")}</p></article>
           <article><strong>{t("Post-office network")}</strong><p>{t("Postal indexes, addresses, phone numbers, and operator totals.")}</p></article>
         </div>
       </div>

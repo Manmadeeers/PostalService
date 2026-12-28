@@ -322,7 +322,7 @@ export function CreatePostalItemForm({
                 onChange={(event) =>
                   setField("recipientEmail", event.target.value)
                 }
-                hint="Optional. A verified account with this email can view the item."
+                hint="Optional. The recipient can see the item in their account and get an email when it arrives."
               />
               <FormField
                 label="Phone number"

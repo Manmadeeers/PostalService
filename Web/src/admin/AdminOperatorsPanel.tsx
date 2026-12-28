@@ -270,7 +270,7 @@ export function AdminOperatorsPanel({
           <h3>{t("Add an operator")}</h3>
           <p className="admin-create-note">
             {t(
-              "Admin-created operator emails are trusted immediately. Share the temporary password securely.",
+              "Share the temporary password securely.",
             )}
           </p>
         </div>
@@ -422,11 +422,6 @@ export function AdminOperatorsPanel({
                 </div>
               </header>
               <div className="admin-card-meta">
-                <span>
-                  {t(
-                    operator.emailVerified ? "Verified email" : "Email pending",
-                  )}
-                </span>
                 <span>
                   {operator.officePostIndex
                     ? t("Office {postIndex}", {

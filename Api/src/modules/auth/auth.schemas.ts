@@ -21,8 +21,6 @@ export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(32).max(256),
 });
 
-export const confirmEmailSchema = z.object({ token: opaqueToken });
-export const resendVerificationEmailSchema = z.object({ email });
 export const forgotPasswordSchema = z.object({ email });
 
 export const resetPasswordSchema = z.object({

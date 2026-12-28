@@ -200,7 +200,7 @@ export function OperatorCreatePostalItem({
           <h2>{t("Create a postal item")}</h2>
           <p>
             {t(
-              "Register an item for an existing verified client. The assigned office is used as the origin.",
+              "Register an item for an existing client. The assigned office is used as the origin.",
             )}
           </p>
         </div>

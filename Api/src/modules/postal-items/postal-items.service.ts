@@ -1,7 +1,6 @@
+import type { MailService } from '../mail/mail.service.js';
 import { randomBytes } from 'node:crypto';
 import {
-  IsNull,
-  Not,
   QueryFailedError,
   type DataSource,
   type EntityManager,
@@ -89,8 +88,13 @@ interface PostalItemEventRow {
 }
 
 export class PostalItemsService {
-  private readonly assignments = new ContractorAssignmentService();
-  constructor(private readonly dataSource: DataSource) {}
+  private readonly assignments: ContractorAssignmentService;
+  constructor(
+    private readonly dataSource: DataSource,
+    mailService: MailService,
+  ) {
+    this.assignments = new ContractorAssignmentService(dataSource, mailService);
+  }
 
   async listTypes() {
     return this.dataSource.getRepository(PostalItemTypeSchema).find({
@@ -196,12 +200,11 @@ export class PostalItemsService {
     const sender = await this.dataSource.getRepository(UserSchema).findOneBy({
       email: input.senderEmail,
       role: 'client',
-      emailVerifiedAt: Not(IsNull()),
     });
     if (!sender || !sender.fullName) {
       throw new AppError(
         404,
-        'A verified client with a completed profile was not found',
+        'A client with a completed profile was not found',
         'SENDER_CLIENT_NOT_FOUND',
       );
     }
@@ -213,7 +216,7 @@ export class PostalItemsService {
   }
 
   async list(userId: string, filters: PostalItemListQuery) {
-    await this.synchronizeCarrierAssignments();
+    await this.assignments.synchronize();
     const query = this.createItemQuery();
 
     if (filters.scope === 'sent') {
@@ -258,7 +261,7 @@ export class PostalItemsService {
   }
 
   async getAuthorizedItem(userId: string, itemId: string) {
-    await this.synchronizeCarrierAssignments();
+    await this.assignments.synchronize();
     const row = await this.createItemQuery()
       .where('item.id = :itemId', { itemId })
       .andWhere('(item.senderId = :userId OR item.recipientUserId = :userId)', {
@@ -327,7 +330,7 @@ export class PostalItemsService {
   }
 
   async track(trackingNumber: string) {
-    await this.synchronizeCarrierAssignments();
+    await this.assignments.synchronize();
     const row = await this.createItemQuery()
       .where('item.trackingNumber = :trackingNumber', { trackingNumber })
       .getRawOne<PostalItemRow>();
@@ -423,7 +426,6 @@ export class PostalItemsService {
     const recipientUser = input.recipient.email
       ? await manager.getRepository(UserSchema).findOneBy({
           email: input.recipient.email,
-          emailVerifiedAt: Not(IsNull()),
         })
       : null;
 
@@ -690,12 +692,6 @@ export class PostalItemsService {
 
   private itemNotFound() {
     return new AppError(404, 'Postal item not found', 'POSTAL_ITEM_NOT_FOUND');
-  }
-
-  private async synchronizeCarrierAssignments(): Promise<void> {
-    await this.dataSource.transaction((manager) =>
-      this.assignments.reassignMissedPostalItems(manager),
-    );
   }
 
   private isTrackingNumberCollision(error: unknown): boolean {

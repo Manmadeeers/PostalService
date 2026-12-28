@@ -1,3 +1,4 @@
+import type { MailService } from '../mail/mail.service.js';
 import { Router } from 'express';
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
@@ -18,18 +19,17 @@ const paramsSchema = z.object({ id: z.uuid() });
 
 export function createNotificationsRouter(
   dataSource: DataSource,
+  mailService: MailService,
   environment: Environment,
 ) {
   const router = Router();
-  const assignments = new ContractorAssignmentService();
+  const assignments = new ContractorAssignmentService(dataSource, mailService);
   router.use(createAuthenticationMiddleware(dataSource, environment));
   router.get(
     '/',
     asyncHandler(async (request, response) => {
       const user = requireUser(request.user);
-      await dataSource.transaction((manager) =>
-        assignments.reassignMissedPostalItems(manager),
-      );
+      await assignments.synchronize();
       const filters = parseQuery(querySchema, request.query);
       const query = dataSource
         .getRepository(NotificationSchema)

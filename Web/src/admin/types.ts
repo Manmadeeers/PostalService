@@ -3,7 +3,6 @@ import type { UserRole } from "../lib/api";
 export interface AdminUser {
   id: string;
   email: string;
-  emailVerified: boolean;
   role: UserRole;
   fullName: string | null;
   address: string | null;

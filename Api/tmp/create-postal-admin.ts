@@ -11,7 +11,6 @@ try {
   const user = await AppDataSource.getRepository(UserSchema).save({
     email,
     passwordHash: await hashPassword(password),
-    emailVerifiedAt: new Date(),
     role: 'admin',
     fullName: 'System Administrator',
     address: null,

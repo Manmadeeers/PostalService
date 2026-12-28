@@ -59,7 +59,6 @@ describe('client postal items', () => {
       {
         email: emails.sender,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'client',
         fullName: 'Postal Sender',
         address: '1 Sender Street',
@@ -69,7 +68,6 @@ describe('client postal items', () => {
       {
         email: emails.recipient,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'client',
         fullName: 'Postal Recipient',
         address: '2 Recipient Street',
@@ -79,7 +77,6 @@ describe('client postal items', () => {
       {
         email: emails.stranger,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'client',
         fullName: 'Unrelated Client',
         address: '3 Stranger Street',
@@ -89,7 +86,6 @@ describe('client postal items', () => {
       {
         email: emails.admin,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'admin',
         fullName: 'Postal Administrator',
         address: null,
@@ -364,7 +360,7 @@ describe('client postal items', () => {
     ).toBe(2);
   });
 
-  it('links existing postal items when a recipient verifies their email', async () => {
+  it('links existing postal items when a recipient registers', async () => {
     const app = createApp({
       dataSource: AppDataSource,
       environment,
@@ -399,11 +395,7 @@ describe('client postal items', () => {
         address: '30 Future Street',
       })
       .expect(201);
-    const verificationToken = getMailToken(sentMail.at(-1)!);
-    await request(app)
-      .post('/auth/confirm-email')
-      .send({ token: verificationToken })
-      .expect(200);
+    expect(sentMail).toHaveLength(0);
 
     const lateRecipientToken = await login(app, emails.lateRecipient, password);
     const received = await request(app)
@@ -436,13 +428,4 @@ async function login(
 
 function bearer(token: string): string {
   return `Bearer ${token}`;
-}
-
-function getMailToken(message: SendMailInput): string {
-  const url = message.text.match(/https?:\/\/\S+$/)?.[0];
-  const token = url ? new URL(url).searchParams.get('token') : null;
-  if (!token) {
-    throw new Error('No verification token was present in the email');
-  }
-  return token;
 }

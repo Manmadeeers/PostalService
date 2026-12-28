@@ -48,9 +48,7 @@ export function RegisterPage() {
           ...(address.trim() ? { address } : {}),
         }),
       });
-      navigate(
-        `/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`,
-      );
+      navigate("/login?registered", { replace: true });
     } catch (caught) {
       setError(t(getErrorMessage(caught)));
     } finally {
@@ -63,7 +61,7 @@ export function RegisterPage() {
       <FormHeader
         eyebrow="Account setup"
         title="Create account"
-        description="Enter your details. You must verify your email before signing in."
+        description="Enter your details. You can sign in as soon as you register."
       />
       <form className="auth-form" onSubmit={submit} noValidate>
         {error && <Feedback tone="error">{error}</Feedback>}

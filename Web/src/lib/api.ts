@@ -5,7 +5,6 @@ const API_URL = (
 export interface User {
   id: string;
   email: string;
-  emailVerified: boolean;
   role: UserRole;
   fullName: string | null;
   address: string | null;

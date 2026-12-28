@@ -30,9 +30,7 @@ the server it runs compiled TypeORM migrations with `migration:run:prod`.
 
 | Method | Endpoint | Authentication | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/auth/register` | No | Register and send a verification email |
-| `POST` | `/auth/confirm-email` | No | Verify an email using a one-time token |
-| `POST` | `/auth/resend-verification-email` | No | Replace and resend the verification token |
+| `POST` | `/auth/register` | No | Create a client account ready for sign-in |
 | `POST` | `/auth/login` | No | Create a session and issue access/refresh tokens |
 | `POST` | `/auth/refresh-token` | Refresh token | Rotate a refresh token and issue a new token pair |
 | `POST` | `/auth/logout` | Bearer token | Revoke the current session |
@@ -84,7 +82,7 @@ the server it runs compiled TypeORM migrations with `migration:run:prod`.
 | `GET` | `/admin/reports/export` | Admin bearer token | Export CSV, XLSX, or PDF reports |
 | `GET` | `/health` | No | Check API and database health |
 
-Passwords are hashed with scrypt. Refresh, verification, and password-reset
+Passwords are hashed with scrypt. Refresh and password-reset
 tokens are stored as SHA-256 hashes; plaintext token values only appear in the
 response that issued them or in the corresponding email.
 
@@ -98,7 +96,7 @@ routes should authenticate the request first and then use `requireRole(...)` or
 
 Roles are loaded from PostgreSQL for every authenticated request instead of
 being trusted from the access token, so role changes take effect immediately.
-To bootstrap an administrator, first register and verify the account, then run:
+To bootstrap an administrator, first register the account, then run:
 
 ```bash
 npm run user:promote-admin -- admin@example.com
@@ -108,7 +106,7 @@ npm run user:promote-admin -- admin@example.com
 
 Every authenticated user can read their profile with `GET /users/me` and update
 `fullName`, `address`, or `phone` with `PATCH /users/me`. Supplying `null` clears
-a field. The verified email address and role are intentionally read-only through
+a field. The email address and role are intentionally read-only through
 this endpoint; they use dedicated security and administration flows.
 
 ## Postal items
@@ -120,13 +118,20 @@ both the item and its first tracking event in one transaction.
 
 `GET /postal-items` accepts `scope=sent|received|all`, an optional `status`, an
 optional partial `tracking` value, and `page`/`limit` pagination. Full item data
-is available only to the sender and a recipient linked through a verified email
-address. If the recipient registers later, their existing items are linked when
-they verify that address.
+is available only to the sender and the linked recipient. Registration links
+unclaimed items with a matching recipient email address. A client can sign in
+immediately after registration.
 
 Only the sender can cancel an item, and only while its status is `created`.
 Public tracking contains status, type, office postal indexes, and event times,
 but never participant contact data, event comments, or employee identities.
+
+When an item reaches `delivered_to_office`, the API emails the recipient address
+provided on the item, if present. The message includes the tracking number and
+pickup office. Both contractor completion and automatic arrival checks send
+mail after the transaction commits. The running API checks for due arrivals
+every minute, and tracking and queue requests also synchronize flights. Failed
+email attempts are logged without retry. Local SMTP defaults to Mailpit.
 
 ## Operator workflow
 

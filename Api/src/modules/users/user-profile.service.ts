@@ -39,7 +39,6 @@ export function toUserProfile(user: User): AuthenticatedUser {
   return {
     id: user.id,
     email: user.email,
-    emailVerified: user.emailVerifiedAt !== null,
     role: user.role,
     fullName: user.fullName,
     address: user.address,

@@ -1,3 +1,4 @@
+import type { MailService } from '../mail/mail.service.js';
 import { Router } from 'express';
 import type { DataSource } from 'typeorm';
 import type { Environment } from '../../config/environment.js';
@@ -15,10 +16,11 @@ import { PostalItemsService } from './postal-items.service.js';
 
 export function createPostalItemsRouter(
   dataSource: DataSource,
+  mailService: MailService,
   environment: Environment,
 ): Router {
   const router = Router();
-  const postalItems = new PostalItemsService(dataSource);
+  const postalItems = new PostalItemsService(dataSource, mailService);
   const authenticate = createAuthenticationMiddleware(dataSource, environment);
 
   router.use(authenticate, requireRole('client'));
@@ -80,10 +82,11 @@ export function createPostalItemsRouter(
 
 export function createPostOfficesRouter(
   dataSource: DataSource,
+  mailService: MailService,
   environment: Environment,
 ): Router {
   const router = Router();
-  const postalItems = new PostalItemsService(dataSource);
+  const postalItems = new PostalItemsService(dataSource, mailService);
   const authenticate = createAuthenticationMiddleware(dataSource, environment);
 
   router.use(authenticate);

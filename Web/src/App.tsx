@@ -4,7 +4,6 @@ import { AuthShell, FormHeader } from "./components/AuthShell";
 import { AppLink, navigate, useLocation } from "./lib/navigation";
 import { AccountPage } from "./pages/AccountPage";
 import { AdminPage } from "./pages/AdminPage";
-import { ConfirmEmailPage } from "./pages/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OperatorDashboardPage } from "./pages/OperatorDashboardPage";
@@ -13,7 +12,6 @@ import { PostOfficesPage } from "./pages/PostOfficesPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { TrackingPage } from "./pages/TrackingPage";
-import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { ContractorRegistrationPage } from "./pages/ContractorRegistrationPage";
 import { ContractorDashboardPage } from "./pages/ContractorDashboardPage";
 import { useI18n } from "./i18n/I18nContext";
@@ -121,19 +119,13 @@ export function App() {
   switch (location.pathname) {
     case "/":
     case "/login":
-      page = <LoginPage />;
+      page = <LoginPage registered={new URLSearchParams(location.search).has("registered")} />;
       break;
     case "/register":
       page = <RegisterPage />;
       break;
     case "/contractor-register":
       page = <ContractorRegistrationPage />;
-      break;
-    case "/verify-email":
-      page = <VerifyEmailPage search={location.search} />;
-      break;
-    case "/confirm-email":
-      page = <ConfirmEmailPage search={location.search} />;
       break;
     case "/forgot-password":
       page = <ForgotPasswordPage />;

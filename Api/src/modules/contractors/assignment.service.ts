@@ -1,4 +1,11 @@
-import type { EntityManager } from 'typeorm';
+import {
+  In,
+  LessThanOrEqual,
+  type DataSource,
+  type EntityManager,
+} from 'typeorm';
+import type { MailService } from '../mail/mail.service.js';
+
 import {
   ContractorSchema,
   ContractorFlightSchema,
@@ -27,6 +34,71 @@ interface FlightCandidateRow {
 }
 
 export class ContractorAssignmentService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
+  ) {}
+
+  async checkForArrivals(): Promise<void> {
+    const due = await this.dataSource
+      .getRepository(ContractorFlightSchema)
+      .existsBy({
+        status: In(['scheduled', 'in_transit']),
+        arrivalAt: LessThanOrEqual(new Date()),
+      });
+    if (due) await this.synchronize();
+  }
+
+  async synchronize(contractorId?: string): Promise<void> {
+    const arrivals = await this.dataSource.transaction(async (manager) => {
+      await this.reassignMissedPostalItems(manager, contractorId);
+      return this.advanceDueFlights(manager, contractorId);
+    });
+    await this.sendArrivalEmails(arrivals);
+  }
+
+  async sendArrivalEmails(items: PostalItem[]): Promise<void> {
+    const recipients = items.flatMap(
+      ({ recipientEmail, destinationOfficeId, trackingNumber }) =>
+        recipientEmail
+          ? [{ to: recipientEmail, destinationOfficeId, trackingNumber }]
+          : [],
+    );
+    if (!recipients.length) return;
+
+    const officeIds = [
+      ...new Set(recipients.map((item) => item.destinationOfficeId)),
+    ];
+    const offices = await this.dataSource
+      .getRepository(PostOfficeSchema)
+      .findBy({ id: In(officeIds) })
+      .catch((error: unknown) => {
+        console.error(
+          'Failed to load pickup addresses for arrival emails',
+          error,
+        );
+        return [];
+      });
+    const byId = new Map(offices.map((office) => [office.id, office]));
+    for (const item of recipients) {
+      const office = byId.get(item.destinationOfficeId);
+      const location = office
+        ? [office.postIndex, office.city, office.address]
+            .filter(Boolean)
+            .join(', ')
+        : 'the destination post office';
+      try {
+        await this.mailService.send({
+          to: item.to,
+          subject: `Postal item ${item.trackingNumber} is ready for pickup`,
+          text: `Your postal item ${item.trackingNumber} has arrived. You can pick it up at ${location}.`,
+        });
+      } catch (error) {
+        console.error('Failed to send postal item arrival email', error);
+      }
+    }
+  }
+
   async quote(
     manager: EntityManager,
     item: Pick<
@@ -52,7 +124,7 @@ export class ContractorAssignmentService {
       'originOfficeId' | 'destinationOfficeId' | 'weightGrams'
     >,
   ) {
-    await this.ensureUpcomingFlights(manager);
+    await ContractorAssignmentService.ensureUpcomingFlights(manager);
     const origin = await manager
       .getRepository(PostOfficeSchema)
       .findOneBy({ id: item.originOfficeId });
@@ -313,11 +385,11 @@ export class ContractorAssignmentService {
     }
   }
 
-  async reassignMissedPostalItems(
+  private async reassignMissedPostalItems(
     manager: EntityManager,
     contractorId?: string,
-  ): Promise<number> {
-    await this.ensureUpcomingFlights(manager);
+  ): Promise<void> {
+    await ContractorAssignmentService.ensureUpcomingFlights(manager);
     const query = manager
       .getRepository(PostalItemSchema)
       .createQueryBuilder('item')
@@ -345,11 +417,9 @@ export class ContractorAssignmentService {
         false,
       );
     }
-    await this.advanceDueFlights(manager, contractorId);
-    return items.length;
   }
 
-  async ensureUpcomingFlights(
+  static async ensureUpcomingFlights(
     manager: EntityManager,
     contractorId?: string,
   ): Promise<void> {
@@ -437,7 +507,7 @@ export class ContractorAssignmentService {
   private async advanceDueFlights(
     manager: EntityManager,
     contractorId?: string,
-  ): Promise<void> {
+  ): Promise<PostalItem[]> {
     const now = new Date();
     const departures = manager
       .getRepository(ContractorFlightSchema)
@@ -491,6 +561,7 @@ export class ContractorAssignmentService {
       }
     }
 
+    const delivered: PostalItem[] = [];
     const arrivals = manager
       .getRepository(ContractorFlightSchema)
       .createQueryBuilder('flight')
@@ -513,6 +584,7 @@ export class ContractorAssignmentService {
           carrierStatus: 'in_transit',
         });
       for (const item of transportedItems) {
+        delivered.push(item);
         await manager.getRepository(PostalItemSchema).update(
           { id: item.id },
           {
@@ -543,6 +615,7 @@ export class ContractorAssignmentService {
         });
       }
     }
+    return delivered;
   }
 }
 

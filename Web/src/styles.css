@@ -779,8 +779,7 @@ a.button:hover {
   gap: 6px;
   margin-left: auto;
 }
-.role-badge,
-.verified-badge {
+.role-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -793,14 +792,6 @@ a.button:hover {
 .role-badge {
   color: var(--navy);
   background: var(--navy-soft);
-}
-.verified-badge {
-  gap: 4px;
-  color: var(--success);
-  background: var(--success-soft);
-}
-.verified-badge svg {
-  width: 13px;
 }
 .account-grid {
   display: grid;

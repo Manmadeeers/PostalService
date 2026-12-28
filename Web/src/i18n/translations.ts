@@ -10,9 +10,10 @@ export const russianTranslations: Record<string, string> = {
   Dark: "Тёмная",
   "Postal Service home": "Главная страница Почтовой службы",
   "Postal Service": "Почтовая служба",
+  "Account created. Sign in with your email and password.": "Аккаунт создан. Войдите с помощью электронной почты и пароля.",
   "Account access": "Доступ к аккаунту",
-  "Sign in, create an account, verify your email, or reset your password.":
-    "Войдите, создайте аккаунт, подтвердите адрес электронной почты или сбросьте пароль.",
+  "Sign in, create an account, or reset your password.":
+    "Войдите, создайте аккаунт или сбросьте пароль.",
   "Track item": "Отследить отправление",
   "Postal tracking": "Отслеживание отправлений",
   "Check an item's current status and tracking history.":
@@ -25,7 +26,6 @@ export const russianTranslations: Record<string, string> = {
   "Sign in": "Войти",
   "Enter your email address and password.":
     "Введите адрес электронной почты и пароль.",
-  "Send a new verification email": "Отправить новое письмо для подтверждения",
   "Email address": "Электронная почта",
   Password: "Пароль",
   "Enter your password": "Введите пароль",
@@ -34,8 +34,8 @@ export const russianTranslations: Record<string, string> = {
   "Create an account": "Создать аккаунт",
   "Account setup": "Настройка аккаунта",
   "Create account": "Создать аккаунт",
-  "Enter your details. You must verify your email before signing in.":
-    "Введите свои данные. Перед входом необходимо подтвердить адрес электронной почты.",
+  "Enter your details. You can sign in as soon as you register.":
+    "Введите свои данные. Сразу после регистрации вы сможете войти.",
   "Full name": "ФИО",
   "Your full name": "Ваше полное имя",
   "Optional — you can add or change this later.":
@@ -76,7 +76,6 @@ export const russianTranslations: Record<string, string> = {
   "Regular operator": "Обычный оператор",
   "Support specialist": "Специалист поддержки",
   Administrator: "Администратор",
-  Verified: "Подтверждено",
   "Personal details": "Личные данные",
   "Your profile": "Ваш профиль",
   "Account role": "Роль аккаунта",
@@ -99,8 +98,8 @@ export const russianTranslations: Record<string, string> = {
   "Security tips": "Советы по безопасности",
   "Use a unique password you don’t use elsewhere.":
     "Используйте уникальный пароль, который больше нигде не применяется.",
-  "Never share verification or reset links.":
-    "Никому не передавайте ссылки для подтверждения или сброса пароля.",
+  "Never share password reset links.":
+    "Никому не передавайте ссылки для сброса пароля.",
   "Sign out on shared or public devices.":
     "Выходите из аккаунта на общих или публичных устройствах.",
   "Profile updated.": "Профиль обновлён.",
@@ -184,20 +183,6 @@ export const russianTranslations: Record<string, string> = {
   "Leave any optional field blank to remove it from your profile.":
     "Оставьте необязательное поле пустым, чтобы удалить его из профиля.",
   "Discard changes": "Отменить изменения",
-  "Email verification": "Подтверждение электронной почты",
-  "Confirming your email": "Подтверждение электронной почты",
-  "Please wait while the verification link is checked.":
-    "Подождите, пока проверяется ссылка подтверждения.",
-  "Confirming email": "Подтверждение электронной почты",
-  "Email confirmed": "Электронная почта подтверждена",
-  "You can now sign in.": "Теперь вы можете войти.",
-  "Continue to sign in": "Перейти ко входу",
-  "Link unavailable": "Ссылка недоступна",
-  "The link may have expired or already been replaced.":
-    "Возможно, срок действия ссылки истёк или она уже была заменена.",
-  "This verification link is incomplete.": "Ссылка подтверждения неполная.",
-  "Request a new link": "Запросить новую ссылку",
-  "Try this link again": "Попробовать ссылку ещё раз",
   "Password reset": "Сброс пароля",
   "Check your email": "Проверьте электронную почту",
   "The reset link is time-limited and can only be used once.":
@@ -231,17 +216,6 @@ export const russianTranslations: Record<string, string> = {
   Updated: "Обновлено",
   "to view postal items linked to your account.":
     "для просмотра отправлений, связанных с вашим аккаунтом.",
-  "We sent a verification link to": "Мы отправили ссылку подтверждения на",
-  "Open it to activate your account.":
-    "Откройте её, чтобы активировать аккаунт.",
-  "Open the verification link in your email to activate your account.":
-    "Откройте ссылку подтверждения в письме, чтобы активировать аккаунт.",
-  "Open the message from Postal Service.":
-    "Откройте письмо от Почтовой службы.",
-  "Select the email verification link.":
-    "Перейдите по ссылке подтверждения электронной почты.",
-  "Return here and sign in.": "Вернитесь сюда и войдите.",
-  "Resend verification email": "Отправить письмо подтверждения повторно",
   "Post office management": "Управление почтовыми отделениями",
   "Create locations and keep postal indexes, addresses, and contact numbers current.":
     "Создавайте отделения и поддерживайте индексы, адреса и телефоны в актуальном состоянии.",
@@ -289,8 +263,6 @@ export const russianTranslations: Record<string, string> = {
     "Пользователи с такими параметрами не найдены.",
   "Unnamed user": "Пользователь без имени",
   You: "Вы",
-  "Verified email": "Почта подтверждена",
-  "Email pending": "Почта не подтверждена",
   "Joined {date}": "Дата регистрации: {date}",
   "Office {postIndex}": "Отделение {postIndex}",
   "Save email": "Сохранить электронную почту",
@@ -315,8 +287,8 @@ export const russianTranslations: Record<string, string> = {
   "Operator type": "Тип оператора",
   "New employee account": "Новый аккаунт сотрудника",
   "Add an operator": "Добавить оператора",
-  "Admin-created operator emails are trusted immediately. Share the temporary password securely.":
-    "Электронная почта оператора, созданного администратором, считается подтверждённой. Передайте временный пароль безопасным способом.",
+  "Share the temporary password securely.":
+    "Передайте временный пароль безопасным способом.",
   "12–128 characters": "12–128 символов",
   "Create operator": "Создать оператора",
   "Operator account created and ready to sign in.":
@@ -354,8 +326,8 @@ export const russianTranslations: Record<string, string> = {
   "Counts for clients, operators, support staff, and administrators.":
     "Количество клиентов, операторов, сотрудников поддержки и администраторов.",
   "User directory": "Справочник пользователей",
-  "Profile identity, role, verification state, and office assignment.":
-    "Данные профиля, роль, состояние подтверждения и назначенное отделение.",
+  "Profile identity, role, and office assignment.":
+    "Данные профиля, роль и назначенное отделение.",
   "Post-office network": "Сеть почтовых отделений",
   "Postal indexes, addresses, phone numbers, and operator totals.":
     "Почтовые индексы, адреса, телефоны и количество операторов.",
@@ -363,8 +335,8 @@ export const russianTranslations: Record<string, string> = {
   "New item": "Новое отправление",
   "Create a postal item": "Создать почтовое отправление",
   "Register for a client": "Регистрация для клиента",
-  "Register an item for an existing verified client. The assigned office is used as the origin.":
-    "Зарегистрируйте отправление для существующего подтверждённого клиента. Назначенное отделение используется как пункт отправления.",
+  "Register an item for an existing client. The assigned office is used as the origin.":
+    "Оформите отправление для зарегистрированного клиента. Отделением отправления будет ваше отделение.",
   "Sender and item": "Отправитель и отправление",
   "Sender email": "Электронная почта отправителя",
   "Enter recipient, route, item, and payment details.":
@@ -385,8 +357,8 @@ export const russianTranslations: Record<string, string> = {
   "Origin post office": "Отделение отправления",
   "Destination post office": "Отделение назначения",
   Recipient: "Получатель",
-  "Optional. A verified account with this email can view the item.":
-    "Необязательно. Подтверждённый аккаунт с этой почтой сможет просматривать отправление.",
+  "Optional. The recipient can see the item in their account and get an email when it arrives.":
+    "Получатель увидит отправление в своём аккаунте и получит письмо о прибытии.",
   "Create postal item": "Создать отправление",
   "Weight must be a positive whole number of grams.":
     "Вес должен быть положительным целым числом граммов.",
@@ -505,16 +477,11 @@ export const russianTranslations: Record<string, string> = {
   "Add a comment before marking this item as {status}.":
     "Добавьте комментарий перед переводом отправления в статус «{status}».",
   "Item updated to {status}.": "Статус отправления изменён на «{status}».",
-  "Registration successful. Check your email to verify your account":
-    "Регистрация завершена. Проверьте электронную почту, чтобы подтвердить аккаунт",
-  "If an unverified account exists for that email, a verification link has been sent":
-    "Если для этой почты существует неподтверждённый аккаунт, ссылка подтверждения отправлена",
   "If an account exists for that email, a password reset link has been sent":
     "Если для этой почты существует аккаунт, ссылка для сброса пароля отправлена",
   "Password changed successfully": "Пароль успешно изменён",
   "Password reset successfully": "Пароль успешно сброшен",
   "Invalid email or password": "Неверная электронная почта или пароль",
-  "Email address is not verified": "Адрес электронной почты не подтверждён",
   "Current password is incorrect": "Текущий пароль указан неверно",
   "Invalid or expired password reset token":
     "Недействительный или просроченный токен сброса пароля",
@@ -522,8 +489,8 @@ export const russianTranslations: Record<string, string> = {
   "You do not have permission to access this resource":
     "У вас нет доступа к этому ресурсу",
   "Postal item not found": "Почтовое отправление не найдено",
-  "A verified client with a completed profile was not found":
-    "Подтверждённый клиент с заполненным профилем не найден",
+  "A client with a completed profile was not found":
+    "Клиент с заполненным профилем не найден",
   "Origin and destination post offices must be different":
     "Отделения отправления и назначения должны отличаться",
   "Post office not found": "Почтовое отделение не найдено",

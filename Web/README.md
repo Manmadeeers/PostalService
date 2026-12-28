@@ -1,7 +1,7 @@
 # PostalService Web
 
 React and TypeScript client for the PostalService account workflow. It covers
-registration with optional profile details, email verification and resend,
+registration with optional profile details, immediate sign-in after registration,
 login, session refresh, logout, forgot/reset password, profile management,
 roles, authenticated password changes, client postal-item management, operator
 item processing, and public tracking.
@@ -40,11 +40,9 @@ update `DEFAULT_LANGUAGE` in `src/i18n/config.ts`. Russian strings are kept in
 
 | Route                     | Purpose                                   |
 | ------------------------- | ----------------------------------------- |
-| `/login`                  | Sign in and handle unverified accounts    |
+| `/login`                  | Sign in with email and password    |
 | `/register`               | Create an account                         |
 | `/contractor-register`    | Submit a contractor application and XLSX schedule |
-| `/verify-email`           | Verification instructions and resend form |
-| `/confirm-email?token=…`  | Confirm an email from the mail link       |
 | `/forgot-password`        | Request a reset email                     |
 | `/reset-password?token=…` | Choose a new password                     |
 | `/account`                | Protected profile and password settings   |

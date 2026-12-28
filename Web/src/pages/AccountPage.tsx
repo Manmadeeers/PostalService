@@ -6,7 +6,7 @@ import { FormField } from "../components/FormField";
 import { PasswordChecklist } from "../components/PasswordChecklist";
 import { PortalHeader } from "../components/PortalHeader";
 import { ProfileForm } from "../components/ProfileForm";
-import { CheckIcon, EditIcon, ShieldIcon, UserIcon } from "../components/Icons";
+import { EditIcon, ShieldIcon, UserIcon } from "../components/Icons";
 import { roleLabel } from "../admin/types";
 import { getErrorMessage } from "../lib/api";
 import { useI18n } from "../i18n/I18nContext";
@@ -104,9 +104,6 @@ export function AccountPage() {
             <div className="profile-badges">
               <span className="role-badge">
                 {t(user ? roleLabel(user.role) : "Client")}
-              </span>
-              <span className="verified-badge">
-                <CheckIcon /> {t("Verified")}
               </span>
             </div>
           </div>
@@ -220,7 +217,7 @@ export function AccountPage() {
               <span className="form-eyebrow">{t("Security tips")}</span>
               <ul>
                 <li>{t("Use a unique password you don’t use elsewhere.")}</li>
-                <li>{t("Never share verification or reset links.")}</li>
+                <li>{t("Never share password reset links.")}</li>
                 <li>{t("Sign out on shared or public devices.")}</li>
               </ul>
             </div>
