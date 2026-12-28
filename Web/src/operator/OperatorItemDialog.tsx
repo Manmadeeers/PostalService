@@ -18,6 +18,7 @@ import type { OperatorPostalItemDetail, OperatorTargetStatus } from "./types";
 import { useI18n } from "../i18n/I18nContext";
 
 export function OperatorItemDialog({
+  itemsPath,
   open,
   detail,
   loading,
@@ -26,6 +27,7 @@ export function OperatorItemDialog({
   onClose,
   onUpdated,
 }: {
+  itemsPath: string;
   open: boolean;
   detail: OperatorPostalItemDetail | null;
   loading: boolean;
@@ -98,7 +100,7 @@ export function OperatorItemDialog({
           OperatorPostalItemDetail & {
             action: "handed_off" | "reassigned" | "unassigned";
           }
-        >(`/operator/postal-items/${item.id}/carrier-handoff`, {
+        >(`${itemsPath}/${item.id}/carrier-handoff`, {
           method: "POST",
         });
         onUpdated(updated);
@@ -116,7 +118,7 @@ export function OperatorItemDialog({
         return;
       }
       const updated = await request<OperatorPostalItemDetail>(
-        `/operator/postal-items/${item.id}/status`,
+        `${itemsPath}/${item.id}/status`,
         {
           method: "PATCH",
           body: JSON.stringify({
@@ -158,7 +160,7 @@ export function OperatorItemDialog({
       >
         <header className="postal-dialog-header">
           <div>
-            <span className="form-eyebrow">{t("Office item")}</span>
+            <span className="form-eyebrow">{t("Postal item")}</span>
             <h2 id="operator-item-title">
               {item?.trackingNumber ?? t("Item details")}
             </h2>
@@ -342,9 +344,7 @@ export function OperatorItemDialog({
               </header>
               {availableTransitions.length === 0 ? (
                 <p className="operator-no-actions">
-                  {t(
-                    "No status actions are available for this item at your post office.",
-                  )}
+                  {t("No status actions are available for this item.")}
                 </p>
               ) : (
                 <form className="operator-status-form" onSubmit={updateStatus}>
@@ -365,7 +365,7 @@ export function OperatorItemDialog({
                     ))}
                   </SelectField>
                   <TextAreaField
-                    label="Operator comment"
+                    label="Tracking comment"
                     value={comment}
                     rows={3}
                     maxLength={1000}
