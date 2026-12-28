@@ -8,6 +8,7 @@ import { useAuth } from "../auth/AuthContext";
 import { PortalHeader } from "../components/PortalHeader";
 import {
   BuildingIcon,
+  PackageIcon,
   ReportIcon,
   ShieldIcon,
   UserIcon,
@@ -15,9 +16,10 @@ import {
   TruckIcon,
 } from "../components/Icons";
 import { useI18n } from "../i18n/I18nContext";
+import { OperatorQueue } from "../operator/OperatorQueue";
 
 type AdminModule =
-  "users" | "operators" | "offices" | "contractors" | "reports";
+  "users" | "operators" | "offices" | "contractors" | "postal-items" | "reports";
 
 const modules = [
   {
@@ -43,6 +45,12 @@ const modules = [
     label: "Contractors",
     description: "Carriers and tariffs",
     icon: TruckIcon,
+  },
+  {
+    id: "postal-items" as const,
+    label: "Postal items",
+    description: "Tracking and processing",
+    icon: PackageIcon,
   },
   {
     id: "reports" as const,
@@ -109,7 +117,7 @@ export function AdminPage() {
               <h1>{t("Admin workspace")}</h1>
               <p>
                 {t(
-                  "Manage users, operators, contractors, post offices, and reports.",
+                  "Manage users, operators, contractors, post offices, postal items, and reports.",
                 )}
               </p>
             </div>
@@ -123,6 +131,9 @@ export function AdminPage() {
           {active === "offices" && <AdminOfficesPanel request={authRequest} />}
           {active === "contractors" && (
             <AdminContractorsPanel request={authRequest} download={download} />
+          )}
+          {active === "postal-items" && (
+            <OperatorQueue officeId={null} request={authRequest} />
           )}
           {active === "reports" && <AdminReportsPanel download={download} />}
         </div>

@@ -69,6 +69,10 @@ the server it runs compiled TypeORM migrations with `migration:run:prod`.
 | `POST` | `/admin/contractors/applications/:id/decision` | Admin bearer token | Approve or reject an application |
 | `GET` | `/admin/contractors/tariff-change-requests` | Admin bearer token | List moderated tariff requests |
 | `POST` | `/admin/contractors/tariff-change-requests/:id/decision` | Admin bearer token | Approve or reject a tariff request |
+| `GET` | `/admin/postal-items` | Admin bearer token | Search and paginate postal items across all offices |
+| `GET` | `/admin/postal-items/:id` | Admin bearer token | Review item details and tracking history |
+| `PATCH` | `/admin/postal-items/:id/status` | Admin bearer token | Apply a valid office or warehouse transition |
+| `POST` | `/admin/postal-items/:id/carrier-handoff` | Admin bearer token | Record handoff at the assigned warehouse |
 | `GET` | `/admin/users` | Admin bearer token | Filter and list users |
 | `PATCH` | `/admin/users/:id/email` | Admin bearer token | Change a user's email |
 | `PATCH` | `/admin/users/:id/password` | Admin bearer token | Reset a user's password |
@@ -158,6 +162,11 @@ roll back operational state. Operators referenced by audit events cannot be
 deleted through the administration API.
 
 ## Administration
+
+Administrators can search postal items across all offices by tracking number,
+participant, or status without an office assignment. Status changes and carrier
+handoffs follow the operator workflow. Each event records the administrator and
+the office responsible for that step.
 
 Administrators can search and manage users, assign operators to post offices,
 create and maintain post offices, and export administrative reports in CSV,

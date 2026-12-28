@@ -50,7 +50,7 @@ update `DEFAULT_LANGUAGE` in `src/i18n/config.ts`. Russian strings are kept in
 | `/operator`               | Operator office queue and item processing  |
 | `/contractor`             | Contractor parcels, flights, schedule, and tariffs |
 | `/tracking`               | Public tracking by tracking number        |
-| `/admin`                  | Admin-only users, operators, offices, contractors, tariffs, and reports |
+| `/admin`                  | Admin-only users, operators, offices, postal items, contractors, tariffs, and reports |
 
 ## Commands
 

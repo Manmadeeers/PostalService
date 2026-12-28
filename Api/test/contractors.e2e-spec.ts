@@ -609,6 +609,14 @@ describe('contractor workflow', () => {
       .set('Authorization', bearer(operatorToken))
       .send({ status: 'to_warehouse' })
       .expect(200);
+    const adminWarehouse = await request(app)
+      .get(`/admin/postal-items/${postalItemId}`)
+      .set('Authorization', bearer(adminToken))
+      .expect(200);
+    expect(adminWarehouse.body.item.allowedTransitions).toEqual([
+      'at_warehouse',
+      'returned',
+    ]);
     const warehouseAccepted = await request(app)
       .patch(`/operator/postal-items/${postalItemId}/status`)
       .set('Authorization', bearer(warehouseOperatorToken))
@@ -632,6 +640,11 @@ describe('contractor workflow', () => {
       carrierAssignment: { status: 'accepted' },
       canHandoffToCarrier: false,
     });
+
+    await request(app)
+      .post(`/admin/postal-items/${postalItemId}/carrier-handoff`)
+      .set('Authorization', bearer(adminToken))
+      .expect(409);
 
     const parcels = await request(app)
       .get('/contractors/postal-items?status=accepted')
@@ -724,6 +737,17 @@ describe('contractor workflow', () => {
       subject: expect.stringContaining(
         operatorCreated.body.item.trackingNumber,
       ),
+    });
+
+    const adminIssued = await request(app)
+      .patch(`/admin/postal-items/${operatorPostalItemId}/status`)
+      .set('Authorization', bearer(adminToken))
+      .send({ status: 'issued' })
+      .expect(200);
+    expect(adminIssued.body.item.status.code).toBe('issued');
+    expect(adminIssued.body.history.at(-1)).toMatchObject({
+      office: { id: destinationOfficeId },
+      status: { code: 'issued' },
     });
 
     const tariffRequest = await request(app)

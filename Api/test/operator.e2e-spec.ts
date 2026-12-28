@@ -422,6 +422,91 @@ describe('operator postal item workflow', () => {
       }),
     ).toBe(2);
   });
+  it('lets an unassigned admin process items across offices with an attributed history', async () => {
+    const app = createApp({
+      dataSource: AppDataSource,
+      environment,
+      mailService,
+    });
+    const created = await createPostalItem(app, senderToken, {
+      itemTypeId,
+      originOfficeId: otherOfficeId,
+      destinationOfficeId,
+      recipientEmail: emails.recipient,
+    });
+    const path = `/admin/postal-items/${created.item.id}`;
+    for (const token of [senderToken, originOperatorToken]) {
+      await request(app)
+        .get('/admin/postal-items')
+        .set('Authorization', bearer(token))
+        .expect(403);
+      await request(app)
+        .get(path)
+        .set('Authorization', bearer(token))
+        .expect(403);
+      await request(app)
+        .patch(`${path}/status`)
+        .set('Authorization', bearer(token))
+        .send({ status: 'accepted' })
+        .expect(403);
+      await request(app)
+        .post(`${path}/carrier-handoff`)
+        .set('Authorization', bearer(token))
+        .expect(403);
+    }
+    await request(app).get('/admin/postal-items').expect(401);
+    await request(app)
+      .get('/operator/postal-items')
+      .set('Authorization', bearer(adminToken))
+      .expect(403);
+
+    const queue = await request(app)
+      .get(
+        `/admin/postal-items?tracking=${created.item.trackingNumber}&status=created&limit=1`,
+      )
+      .set('Authorization', bearer(adminToken))
+      .expect(200);
+    expect(queue.body.items).toMatchObject([
+      { id: created.item.id, allowedTransitions: ['accepted', 'rejected'] },
+    ]);
+    expect(queue.body.pagination).toMatchObject({ total: 1, pages: 1 });
+    const detail = await request(app)
+      .get(path)
+      .set('Authorization', bearer(adminToken))
+      .expect(200);
+    expect(detail.body.history).toHaveLength(1);
+
+    await request(app)
+      .patch(`${path}/status`)
+      .set('Authorization', bearer(adminToken))
+      .send({ status: 'issued' })
+      .expect(409);
+    await request(app)
+      .patch(`${path}/status`)
+      .set('Authorization', bearer(adminToken))
+      .send({ status: 'rejected' })
+      .expect(400);
+    const rejected = await request(app)
+      .patch(`${path}/status`)
+      .set('Authorization', bearer(adminToken))
+      .send({ status: 'rejected', comment: 'Damaged packaging' })
+      .expect(200);
+    expect(rejected.body.item).toMatchObject({
+      status: { code: 'rejected' },
+      allowedTransitions: [],
+    });
+    expect(rejected.body.history).toHaveLength(2);
+    expect(rejected.body.history.at(-1)).toMatchObject({
+      actor: { fullName: 'Operator Administrator' },
+      office: { id: otherOfficeId },
+      comment: 'Damaged packaging',
+    });
+    await request(app)
+      .patch(`${path}/status`)
+      .set('Authorization', bearer(adminToken))
+      .send({ status: 'accepted' })
+      .expect(409);
+  });
 });
 
 async function login(

@@ -12,7 +12,10 @@ import {
 } from '../../database/schemas/postal-item.schema.js';
 import { AppError } from '../../lib/app-error.js';
 import type { RequestUser } from '../auth/auth.types.js';
-import type { OperatorRole } from '../../database/schemas/user.schema.js';
+import {
+  isOperatorRole,
+  type OperatorRole,
+} from '../../database/schemas/user.schema.js';
 import type { MailService } from '../mail/mail.service.js';
 import {
   canOperatorTransitionPostalItemStatus,
@@ -28,6 +31,20 @@ import {
   NotificationSchema,
 } from '../../database/schemas/contractor.schema.js';
 import { ContractorAssignmentService } from '../contractors/assignment.service.js';
+
+type ItemLocation = Pick<
+  PostalItem,
+  | 'currentStatusCode'
+  | 'warehouseOfficeId'
+  | 'originOfficeId'
+  | 'destinationOfficeId'
+  | 'currentOfficeId'
+>;
+
+interface OfficeAccess {
+  role: OperatorRole;
+  officeId: string;
+}
 
 const DESTINATION_VISIBLE_STATUSES: readonly PostalItemStatusCode[] = [
   'in_transit',
@@ -229,8 +246,15 @@ export class OperatorService {
 
   async list(operator: RequestUser, filters: OperatorPostalItemListQuery) {
     await this.assignments.synchronize();
-    const officeId = this.requireOffice(operator);
     const query = this.applyOfficeVisibility(this.createItemQuery(), operator);
+    const officeId = operator.officeId;
+    if (operator.role === 'admin' && filters.direction !== 'all') {
+      throw new AppError(
+        400,
+        'Queue direction requires an assigned office',
+        'INVALID_QUEUE_DIRECTION',
+      );
+    }
 
     if (filters.direction === 'current') {
       query.andWhere('item.currentOfficeId = :officeId', { officeId });
@@ -287,8 +311,8 @@ export class OperatorService {
     const rows = await query
       .orderBy('item.updatedAt', 'DESC')
       .addOrderBy('item.id', 'DESC')
-      .skip((filters.page - 1) * filters.limit)
-      .take(filters.limit)
+      .offset((filters.page - 1) * filters.limit)
+      .limit(filters.limit)
       .getRawMany<OperatorPostalItemRow>();
 
     return {
@@ -304,7 +328,6 @@ export class OperatorService {
 
   async get(operator: RequestUser, itemId: string) {
     await this.assignments.synchronize();
-    this.requireOffice(operator);
     const row = await this.applyOfficeVisibility(
       this.createItemQuery().where('item.id = :itemId', { itemId }),
       operator,
@@ -324,7 +347,6 @@ export class OperatorService {
     itemId: string,
     input: UpdatePostalItemStatusInput,
   ) {
-    const officeId = this.requireOffice(operator);
     const notification = await this.dataSource.transaction(async (manager) => {
       let item = await manager
         .getRepository(PostalItemSchema)
@@ -332,14 +354,26 @@ export class OperatorService {
         .setLock('pessimistic_write')
         .where('item.id = :itemId', { itemId })
         .getOne();
-      if (!item || !this.isVisibleAtOffice(item, operator)) {
+      if (!item) throw this.itemNotFound();
+      const access = this.itemAccess(operator, item);
+      if (!access && operator.role === 'admin') {
+        throw new AppError(
+          409,
+          'No office actions are available for this item',
+          'INVALID_POSTAL_ITEM_STATUS_TRANSITION',
+        );
+      }
+      if (
+        !access ||
+        (operator.role !== 'admin' && !this.isVisibleAtOffice(item, access))
+      ) {
         throw this.itemNotFound();
       }
       if (
         !canOperatorTransitionPostalItemStatus(
           item.currentStatusCode,
           input.status,
-          operator.role as OperatorRole,
+          access.role,
         )
       ) {
         throw new AppError(
@@ -349,7 +383,7 @@ export class OperatorService {
         );
       }
       if (
-        operator.role === 'operator' &&
+        access.role === 'operator' &&
         item.currentStatusCode === 'accepted' &&
         input.status === 'to_warehouse' &&
         !this.hasCarrierAssignment(item)
@@ -368,7 +402,8 @@ export class OperatorService {
           );
         }
       }
-      if (!this.canApplyAtOffice(item, operator, input.status)) {
+      const { officeId } = access;
+      if (!this.canApplyAtOffice(item, access, input.status)) {
         throw new AppError(
           403,
           'This status transition must be performed at another post office',
@@ -398,7 +433,7 @@ export class OperatorService {
       }
 
       const currentOfficeId =
-        operator.role === 'warehouse_operator' || input.status === 'issued'
+        access.role === 'warehouse_operator' || input.status === 'issued'
           ? officeId
           : item.currentOfficeId;
       await manager.getRepository(PostalItemSchema).update(
@@ -434,11 +469,10 @@ export class OperatorService {
   }
 
   async handoffToCarrier(operator: RequestUser, itemId: string) {
-    const officeId = this.requireOffice(operator);
-    if (operator.role !== 'warehouse_operator') {
+    if (operator.role !== 'warehouse_operator' && operator.role !== 'admin') {
       throw new AppError(
         403,
-        'Only a warehouse operator can hand an item to a contractor',
+        'Only a warehouse operator or administrator can hand an item to a contractor',
         'WAREHOUSE_OPERATOR_REQUIRED',
       );
     }
@@ -449,7 +483,12 @@ export class OperatorService {
         .setLock('pessimistic_write')
         .where('item.id = :itemId', { itemId })
         .getOne();
-      if (!item || item.warehouseOfficeId !== officeId)
+      if (!item) throw this.itemNotFound();
+      const officeId =
+        operator.role === 'admin'
+          ? item.warehouseOfficeId
+          : this.requireOffice(operator);
+      if (!officeId || item.warehouseOfficeId !== officeId)
         throw this.itemNotFound();
       if (item.currentStatusCode !== 'at_warehouse') {
         throw new AppError(
@@ -636,10 +675,37 @@ export class OperatorService {
       .addSelect('carrierFlight.arrival_at', 'flightArrivalAt');
   }
 
+  private itemAccess(
+    actor: RequestUser,
+    item: ItemLocation,
+  ): OfficeAccess | null {
+    if (isOperatorRole(actor.role)) {
+      return { role: actor.role, officeId: this.requireOffice(actor) };
+    }
+    if (actor.role !== 'admin') return null;
+
+    // Admin actions use the office responsible for this stage. The event keeps the actual actor.
+    switch (item.currentStatusCode) {
+      case 'created':
+      case 'accepted':
+        return { role: 'operator', officeId: item.originOfficeId };
+      case 'to_warehouse':
+      case 'at_warehouse':
+        return item.warehouseOfficeId
+          ? { role: 'warehouse_operator', officeId: item.warehouseOfficeId }
+          : null;
+      case 'delivered_to_office':
+        return { role: 'operator', officeId: item.destinationOfficeId };
+      default:
+        return null;
+    }
+  }
+
   private applyOfficeVisibility<T extends SelectQueryBuilder<PostalItem>>(
     query: T,
     operator: RequestUser,
   ): T {
+    if (operator.role === 'admin') return query;
     const officeId = this.requireOffice(operator);
     if (operator.role === 'warehouse_operator') {
       return query.andWhere(
@@ -665,8 +731,8 @@ export class OperatorService {
     );
   }
 
-  private isVisibleAtOffice(item: PostalItem, operator: RequestUser): boolean {
-    const officeId = this.requireOffice(operator);
+  private isVisibleAtOffice(item: PostalItem, operator: OfficeAccess): boolean {
+    const { officeId } = operator;
     if (operator.role === 'warehouse_operator') {
       return (
         item.warehouseOfficeId === officeId &&
@@ -681,11 +747,11 @@ export class OperatorService {
   }
 
   private canApplyAtOffice(
-    item: PostalItem,
-    operator: RequestUser,
+    item: ItemLocation,
+    operator: OfficeAccess,
     nextStatus: PostalItemStatusCode,
   ): boolean {
-    const officeId = this.requireOffice(operator);
+    const { officeId } = operator;
     if (operator.role === 'warehouse_operator') {
       if (item.warehouseOfficeId !== officeId) return false;
       if (item.currentStatusCode === 'to_warehouse') {
@@ -778,39 +844,7 @@ export class OperatorService {
   }
 
   private toOperatorItem(row: OperatorPostalItemRow, operator: RequestUser) {
-    const officeId = this.requireOffice(operator);
-    const itemForAccess: PostalItem = {
-      id: row.id,
-      trackingNumber: row.trackingNumber,
-      itemTypeId: row.itemTypeId,
-      senderId: row.senderId,
-      recipientUserId: row.recipientUserId,
-      senderFullName: row.senderFullName,
-      senderEmail: row.senderEmail,
-      senderAddress: row.senderAddress,
-      senderPhone: row.senderPhone,
-      recipientFullName: row.recipientFullName,
-      recipientEmail: row.recipientEmail,
-      recipientAddress: row.recipientAddress,
-      recipientPhone: row.recipientPhone,
-      weightGrams: Number(row.weightGrams),
-      declaredValue: row.declaredValue,
-      paymentMethod: row.paymentMethod,
-      originOfficeId: row.originOfficeId,
-      destinationOfficeId: row.destinationOfficeId,
-      warehouseOfficeId: row.warehouseOfficeId,
-      currentOfficeId: row.currentOfficeId,
-      currentStatusCode: row.currentStatusCode,
-      contractorId: row.contractorId,
-      contractorFlightId: row.contractorFlightId,
-      carrierStatus: row.carrierStatus,
-      carrierReward: row.carrierReward,
-      clientShippingCost: row.clientShippingCost,
-      estimatedDeliveryAt: row.estimatedDeliveryAt,
-      carrierAcceptedAt: row.carrierAcceptedAt,
-      createdAt: new Date(row.createdAt),
-      updatedAt: new Date(row.updatedAt),
-    };
+    const access = this.itemAccess(operator, row);
     return {
       id: row.id,
       trackingNumber: row.trackingNumber,
@@ -824,12 +858,12 @@ export class OperatorService {
         name: row.currentStatusName,
         isFinal: row.currentStatusIsFinal,
       },
-      allowedTransitions: getOperatorPostalItemTransitions(
-        row.currentStatusCode,
-        operator.role as OperatorRole,
-      ).filter((status) =>
-        this.canApplyAtOffice(itemForAccess, operator, status),
-      ),
+      allowedTransitions: access
+        ? getOperatorPostalItemTransitions(
+            row.currentStatusCode,
+            access.role,
+          ).filter((status) => this.canApplyAtOffice(row, access, status))
+        : [],
       weightGrams: Number(row.weightGrams),
       declaredValue: row.declaredValue,
       paymentMethod: row.paymentMethod,
@@ -893,9 +927,9 @@ export class OperatorService {
           }
         : null,
       canHandoffToCarrier:
-        operator.role === 'warehouse_operator' &&
+        access?.role === 'warehouse_operator' &&
         row.currentStatusCode === 'at_warehouse' &&
-        row.warehouseOfficeId === officeId &&
+        row.warehouseOfficeId === access.officeId &&
         row.carrierStatus === 'awaiting_handover',
       createdAt: toIsoString(row.createdAt),
       updatedAt: toIsoString(row.updatedAt),

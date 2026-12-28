@@ -45,12 +45,14 @@ export function OperatorQueue({
   reloadKey,
   onItemUpdated,
 }: {
-  officeId: string;
+  officeId: string | null;
   request<T>(path: string, init?: RequestInit): Promise<T>;
-  reloadKey: number;
-  onItemUpdated(): void;
+  reloadKey?: number;
+  onItemUpdated?(): void;
 }) {
   const { language, t } = useI18n();
+  const admin = officeId === null;
+  const itemsPath = admin ? "/admin/postal-items" : "/operator/postal-items";
   const [draft, setDraft] = useState<Filters>(INITIAL_FILTERS);
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
@@ -76,8 +78,12 @@ export function OperatorQueue({
       if (filters.tracking) params.set("tracking", filters.tracking);
       if (filters.participant) params.set("participant", filters.participant);
       const result = await request<OperatorPostalItemListResponse>(
-        `/operator/postal-items?${params.toString()}`,
+        `${itemsPath}?${params.toString()}`,
       );
+      if (page > 1 && page > result.pagination.pages) {
+        setPage(Math.max(1, result.pagination.pages));
+        return;
+      }
       setItems(result.items);
       setPagination(result.pagination);
     } catch (caught) {
@@ -85,7 +91,7 @@ export function OperatorQueue({
     } finally {
       setLoading(false);
     }
-  }, [filters, page, request]);
+  }, [filters, page, request, itemsPath]);
 
   useEffect(() => {
     void load();
@@ -115,7 +121,7 @@ export function OperatorQueue({
     try {
       setDetail(
         await request<OperatorPostalItemDetail>(
-          `/operator/postal-items/${item.id}`,
+          `${itemsPath}/${item.id}`,
         ),
       );
     } catch (caught) {
@@ -138,16 +144,23 @@ export function OperatorQueue({
         item.id === updatedDetail.item.id ? updatedDetail.item : item,
       ),
     );
-    onItemUpdated();
+    if (onItemUpdated) onItemUpdated();
+    else void load();
   };
 
   return (
     <section className="postal-panel operator-queue" aria-labelledby="operator-queue-title">
       <header className="postal-section-heading">
         <div>
-          <span className="form-eyebrow">{t("Office queue")}</span>
+          <span className="form-eyebrow">{t(admin ? "All post offices" : "Office queue")}</span>
           <h2 id="operator-queue-title">{t("Postal items")}</h2>
-          <p>{t("Review items visible to your post office and record their next status.")}</p>
+          <p>
+            {t(
+              admin
+                ? "Search across all offices, review tracking history, and update item status."
+                : "Review items visible to your post office and record their next status.",
+            )}
+          </p>
         </div>
         <Button variant="secondary" loading={loading} onClick={() => void load()}>
           {t("Refresh")}
@@ -155,24 +168,26 @@ export function OperatorQueue({
       </header>
 
       <form className="operator-filters" onSubmit={applyFilters}>
-        <SelectField
-          label="Queue"
-          value={draft.direction}
-          onChange={(event) =>
-            setDraft((current) => ({
-              ...current,
-              direction: event.target.value as OperatorDirection,
-            }))
-          }
-        >
-          {(["all", "current", "incoming", "outgoing"] as const).map(
-            (direction) => (
-              <option key={direction} value={direction}>
-                {t(directionLabel(direction))}
-              </option>
-            ),
-          )}
-        </SelectField>
+        {!admin && (
+          <SelectField
+            label="Queue"
+            value={draft.direction}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                direction: event.target.value as OperatorDirection,
+              }))
+            }
+          >
+            {(["all", "current", "incoming", "outgoing"] as const).map(
+              (direction) => (
+                <option key={direction} value={direction}>
+                  {t(directionLabel(direction))}
+                </option>
+              ),
+            )}
+          </SelectField>
+        )}
         <SelectField
           label="Status"
           value={draft.status}
@@ -217,7 +232,13 @@ export function OperatorQueue({
         <div className="postal-empty">
           <PackageIcon />
           <strong>{t("No postal items found")}</strong>
-          <p>{t("There are no office items matching the selected filters.")}</p>
+          <p>
+            {t(
+              admin
+                ? "No postal items match these filters."
+                : "There are no office items matching the selected filters.",
+            )}
+          </p>
         </div>
       )}
 
@@ -225,7 +246,11 @@ export function OperatorQueue({
         {items.map((item) => (
           <article className="operator-item-card" key={item.id}>
             <header>
-              <span className="postal-scope-chip">{t(itemOfficeLabel(item, officeId))}</span>
+              {officeId !== null && (
+                <span className="postal-scope-chip">
+                  {t(itemOfficeLabel(item, officeId))}
+                </span>
+              )}
               <PostalItemStatusBadge status={item.status} />
             </header>
             <div className="postal-item-number">
@@ -261,7 +286,7 @@ export function OperatorQueue({
       </div>
 
       {pagination.pages > 1 && (
-        <nav className="postal-pagination" aria-label={t("Operator queue pages")}>
+        <nav className="postal-pagination" aria-label={t("Postal items pages")}>
           <Button
             variant="secondary"
             disabled={page <= 1 || loading}
@@ -281,6 +306,7 @@ export function OperatorQueue({
       )}
 
       <OperatorItemDialog
+        itemsPath={itemsPath}
         open={detailOpen}
         detail={detail}
         loading={detailLoading}

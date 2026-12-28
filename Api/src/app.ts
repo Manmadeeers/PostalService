@@ -120,7 +120,11 @@ export function createApp(dependencies: ApplicationDependencies): Express {
   );
   app.use(
     '/admin',
-    createAdminRouter(dependencies.dataSource, dependencies.environment),
+    createAdminRouter(
+      dependencies.dataSource,
+      dependencies.mailService,
+      dependencies.environment,
+    ),
   );
 
   const notFoundHandler: RequestHandler = (_request, _response, next) => {

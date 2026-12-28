@@ -126,8 +126,8 @@ export const russianTranslations: Record<string, string> = {
     "Эти элементы управления доступны только администраторам.",
   "Manage users, operators, post offices, and reports.":
     "Управляйте пользователями, операторами, почтовыми отделениями и отчётами.",
-  "Manage users, operators, contractors, post offices, and reports.":
-    "Управляйте пользователями, операторами, контрагентами, почтовыми отделениями и отчётами.",
+  "Manage users, operators, contractors, post offices, postal items, and reports.":
+    "Управляйте пользователями, операторами, контрагентами, почтовыми отделениями, отправлениями и отчётами.",
   "Postal operations": "Почтовые операции",
   "Process postal items assigned to your post office.":
     "Обрабатывайте отправления, назначенные вашему почтовому отделению.",
@@ -443,6 +443,12 @@ export const russianTranslations: Record<string, string> = {
   "Standard parcel": "Стандартная посылка",
   Document: "Письмо",
   "Document envelope": "Конверт с документами",
+  "Tracking and processing": "Отслеживание и обработка",
+  "Search across all offices, review tracking history, and update item status.":
+    "Ищите отправления по всем отделениям, просматривайте историю и обновляйте статус.",
+  "No postal items match these filters.": "Нет отправлений, соответствующих фильтрам.",
+  "No status actions are available for this item.": "Для этого отправления нет доступных действий.",
+  "All post offices": "Все почтовые отделения",
   "Office queue": "Очередь отделения",
   "Review items visible to your post office and record their next status.":
     "Просматривайте отправления вашего отделения и фиксируйте следующий статус.",
@@ -457,18 +463,14 @@ export const russianTranslations: Record<string, string> = {
   "Available actions": "Доступные действия",
   None: "Нет",
   "View and process": "Просмотреть и обработать",
-  "Operator queue pages": "Страницы очереди оператора",
   "Page {page} of {pages} · {total} items":
     "Страница {page} из {pages} · отправлений: {total}",
-  "Office item": "Отправление отделения",
   "Updated {date}": "Обновлено {date}",
   "Audit trail": "Журнал действий",
   "Item action": "Действие с отправлением",
   "Update status": "Обновить статус",
-  "No status actions are available for this item at your post office.":
-    "Для этого отправления в вашем отделении нет доступных действий.",
   "New status": "Новый статус",
-  "Operator comment": "Комментарий оператора",
+  "Tracking comment": "Комментарий к отслеживанию",
   "Required for rejected and returned items.":
     "Обязательно для отклонённых и возвращённых отправлений.",
   "Optional note added to the tracking history.":

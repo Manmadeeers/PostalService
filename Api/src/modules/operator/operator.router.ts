@@ -73,6 +73,14 @@ export function createOperatorRouter(
     }),
   );
 
+  router.use(createPostalItemManagementRouter(operatorService));
+  return router;
+}
+
+export function createPostalItemManagementRouter(
+  operatorService: OperatorService,
+): Router {
+  const router = Router();
   router.get(
     '/postal-items',
     asyncHandler(async (request, response) => {

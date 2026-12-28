@@ -6,6 +6,9 @@ import { asyncHandler } from '../../lib/async-handler.js';
 import { parseBody, parseQuery } from '../../lib/validation.js';
 import { createAuthenticationMiddleware } from '../../middleware/authenticate.js';
 import { requireAdmin } from '../../middleware/authorize.js';
+import type { MailService } from '../mail/mail.service.js';
+import { createPostalItemManagementRouter } from '../operator/operator.router.js';
+import { OperatorService } from '../operator/operator.service.js';
 import { AdminOfficesService } from './admin-offices.service.js';
 import { AdminOperatorsService } from './admin-operators.service.js';
 import {
@@ -28,6 +31,7 @@ import { AdminReportsService } from './admin-reports.service.js';
 
 export function createAdminRouter(
   dataSource: DataSource,
+  mailService: MailService,
   environment: Environment,
 ): Router {
   const router = Router();
@@ -38,6 +42,11 @@ export function createAdminRouter(
   const authenticate = createAuthenticationMiddleware(dataSource, environment);
 
   router.use(authenticate, requireAdmin);
+  router.use(
+    createPostalItemManagementRouter(
+      new OperatorService(dataSource, mailService),
+    ),
+  );
 
   router.get(
     '/users',
