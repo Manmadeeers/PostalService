@@ -16,7 +16,6 @@ import type { UserFilters } from './admin.schemas.js';
 export interface AdminUser {
   id: string;
   email: string;
-  emailVerified: boolean;
   role: UserRole;
   fullName: string | null;
   address: string | null;
@@ -268,7 +267,6 @@ export class AdminUsersService {
     return {
       id: user.id,
       email: user.email,
-      emailVerified: user.emailVerifiedAt !== null,
       role: user.role,
       fullName: user.fullName,
       address: user.address,

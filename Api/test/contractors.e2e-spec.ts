@@ -13,6 +13,7 @@ import { PostOfficeSchema } from '../src/database/schemas/post-office.schema.js'
 import { PostalItemTypeSchema } from '../src/database/schemas/postal-item-type.schema.js';
 import { PostalItemSchema } from '../src/database/schemas/postal-item.schema.js';
 import { UserSchema } from '../src/database/schemas/user.schema.js';
+import { ContractorAssignmentService } from '../src/modules/contractors/assignment.service.js';
 import { createApp } from '../src/app.js';
 import { environment } from '../src/config/environment.js';
 import { hashPassword } from '../src/lib/password.js';
@@ -135,7 +136,6 @@ describe('contractor workflow', () => {
       {
         email: emails.admin,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'admin',
         fullName: 'Contractor Admin',
         address: null,
@@ -145,7 +145,6 @@ describe('contractor workflow', () => {
       {
         email: emails.client,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'client',
         fullName: 'Contractor Client',
         address: 'Client Address',
@@ -155,7 +154,6 @@ describe('contractor workflow', () => {
       {
         email: emails.operator,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'operator',
         fullName: 'Contractor Operator',
         address: null,
@@ -165,7 +163,6 @@ describe('contractor workflow', () => {
       {
         email: emails.warehouseOperator,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'warehouse_operator',
         fullName: 'Warehouse Operator',
         address: null,
@@ -175,7 +172,6 @@ describe('contractor workflow', () => {
       {
         email: emails.destinationOperator,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'operator',
         fullName: 'Destination Operator',
         address: null,
@@ -295,7 +291,7 @@ describe('contractor workflow', () => {
         { status: 'cancelled' },
       );
     }
-    await flightRepository.save({
+    const laterFlight = await flightRepository.save({
       contractorId,
       templateId: null,
       flightNumber: `LATER-${suffix.slice(0, 8)}`,
@@ -479,6 +475,7 @@ describe('contractor workflow', () => {
       destinationOfficeId,
       recipient: {
         fullName: 'London Recipient',
+        email: 'pickup@example.com',
         address: 'London Address',
       },
     };
@@ -665,6 +662,9 @@ describe('contractor workflow', () => {
       { id: flightId },
       { arrivalAt: new Date(Date.now() - 1_000) },
     );
+    const arrivalMail = () =>
+      sentMail.filter((mail) => mail.subject.includes('ready for pickup'));
+    expect(arrivalMail()).toHaveLength(0);
     const completed = await request(app)
       .post(`/contractors/flights/${flightId}/complete`)
       .set('Authorization', bearer(contractorToken))
@@ -673,6 +673,17 @@ describe('contractor workflow', () => {
       status: 'completed',
       updatedPostalItems: 1,
     });
+    expect(arrivalMail()).toEqual([
+      expect.objectContaining({
+        to: 'pickup@example.com',
+        subject: expect.stringContaining(created.body.item.trackingNumber),
+        text: expect.stringContaining('1 London Street'),
+      }),
+    ]);
+    await request(app)
+      .get(`/tracking/${created.body.item.trackingNumber}`)
+      .expect(200);
+    expect(arrivalMail()).toHaveLength(1);
     const issued = await request(app)
       .patch(`/operator/postal-items/${postalItemId}/status`)
       .set('Authorization', bearer(destinationOperatorToken))
@@ -681,6 +692,38 @@ describe('contractor workflow', () => {
     expect(issued.body.item.status).toMatchObject({
       code: 'issued',
       isFinal: true,
+    });
+
+    // The second parcel reaches its office without a contractor completion request.
+    await flightRepository.update(
+      { id: laterFlight.id },
+      {
+        status: 'in_transit',
+        departureAt: new Date(Date.now() - 2_000),
+        arrivalAt: new Date(Date.now() - 1_000),
+      },
+    );
+    await itemRepository.update(
+      { id: operatorPostalItemId },
+      {
+        contractorFlightId: laterFlight.id,
+        carrierStatus: 'in_transit',
+        currentStatusCode: 'in_transit',
+        recipientEmail: 'automatic@example.com',
+      },
+    );
+    const assignments = new ContractorAssignmentService(
+      AppDataSource,
+      mailService,
+    );
+    await assignments.checkForArrivals();
+    await assignments.checkForArrivals();
+    expect(arrivalMail()).toHaveLength(2);
+    expect(arrivalMail()[1]).toMatchObject({
+      to: 'automatic@example.com',
+      subject: expect.stringContaining(
+        operatorCreated.body.item.trackingNumber,
+      ),
     });
 
     const tariffRequest = await request(app)

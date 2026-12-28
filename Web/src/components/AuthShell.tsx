@@ -88,7 +88,7 @@ export function AuthShell({
     eyebrow: "Postal Service",
     title: "Account access",
     description:
-      "Sign in, create an account, verify your email, or reset your password.",
+      "Sign in, create an account, or reset your password.",
   },
 }: {
   children: ReactNode;

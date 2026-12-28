@@ -23,10 +23,6 @@ if (!rawEmail) {
       if (!user) {
         throw new Error('No user is registered with that email address');
       }
-      if (!user.emailVerifiedAt) {
-        throw new Error('The user must verify their email before promotion');
-      }
-
       await repository.update({ id: user.id }, { role: 'admin' });
       console.log(`Promoted ${user.email} to admin`);
     } catch (error: unknown) {

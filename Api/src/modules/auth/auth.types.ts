@@ -3,7 +3,6 @@ import type { UserRole } from '../../database/schemas/user.schema.js';
 export interface AuthenticatedUser {
   id: string;
   email: string;
-  emailVerified: boolean;
   role: UserRole;
   fullName: string | null;
   address: string | null;

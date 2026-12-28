@@ -9,12 +9,10 @@ import { createAuthenticationMiddleware } from '../../middleware/authenticate.js
 import type { MailService } from '../mail/mail.service.js';
 import {
   changePasswordSchema,
-  confirmEmailSchema,
   forgotPasswordSchema,
   loginSchema,
   refreshTokenSchema,
   registerSchema,
-  resendVerificationEmailSchema,
   resetPasswordSchema,
 } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
@@ -88,26 +86,6 @@ export function createAuthRouter(
           input.newPassword,
         ),
       );
-    }),
-  );
-
-  router.post(
-    '/confirm-email',
-    limiter(10),
-    asyncHandler(async (request, response) => {
-      const { token } = parseBody(confirmEmailSchema, request.body);
-      response.json(await authService.confirmEmail(token));
-    }),
-  );
-
-  router.post(
-    '/resend-verification-email',
-    limiter(5),
-    asyncHandler(async (request, response) => {
-      const { email } = parseBody(resendVerificationEmailSchema, request.body);
-      response
-        .status(202)
-        .json(await authService.resendVerificationEmail(email));
     }),
   );
 

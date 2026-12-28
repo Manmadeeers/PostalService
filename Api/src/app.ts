@@ -68,13 +68,24 @@ export function createApp(dependencies: ApplicationDependencies): Express {
   );
   app.use(
     '/postal-items',
-    createPostalItemsRouter(dependencies.dataSource, dependencies.environment),
+    createPostalItemsRouter(
+      dependencies.dataSource,
+      dependencies.mailService,
+      dependencies.environment,
+    ),
   );
   app.use(
     '/post-offices',
-    createPostOfficesRouter(dependencies.dataSource, dependencies.environment),
+    createPostOfficesRouter(
+      dependencies.dataSource,
+      dependencies.mailService,
+      dependencies.environment,
+    ),
   );
-  app.use('/tracking', createTrackingRouter(dependencies.dataSource));
+  app.use(
+    '/tracking',
+    createTrackingRouter(dependencies.dataSource, dependencies.mailService),
+  );
   app.use(
     '/contractors',
     createContractorsRouter(
@@ -87,6 +98,7 @@ export function createApp(dependencies: ApplicationDependencies): Express {
     '/notifications',
     createNotificationsRouter(
       dependencies.dataSource,
+      dependencies.mailService,
       dependencies.environment,
     ),
   );

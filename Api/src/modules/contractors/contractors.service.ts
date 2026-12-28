@@ -56,12 +56,14 @@ interface UploadedSchedule {
 }
 
 export class ContractorsService {
-  private readonly assignments = new ContractorAssignmentService();
+  private readonly assignments: ContractorAssignmentService;
 
   constructor(
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
-  ) {}
+  ) {
+    this.assignments = new ContractorAssignmentService(dataSource, mailService);
+  }
 
   async submitApplication(
     input: CreateContractorApplicationInput,
@@ -267,7 +269,6 @@ export class ContractorsService {
       const user = await manager.getRepository(UserSchema).save({
         email: application.email,
         passwordHash: application.passwordHash,
-        emailVerifiedAt: now,
         role: 'contractor',
         fullName: application.contactPerson,
         address: null,
@@ -367,9 +368,7 @@ export class ContractorsService {
 
   async listParcels(userId: string, filters: ContractorParcelListQuery) {
     const contractor = await this.requireContractor(userId);
-    await this.dataSource.transaction((manager) =>
-      this.assignments.reassignMissedPostalItems(manager, contractor.id),
-    );
+    await this.assignments.synchronize(contractor.id);
     const query = this.dataSource
       .getRepository(PostalItemSchema)
       .createQueryBuilder('item')
@@ -443,11 +442,9 @@ export class ContractorsService {
   async listFlights(userId: string, filters: ContractorFlightListQuery) {
     const contractor = await this.requireContractor(userId);
     await this.dataSource.transaction((manager) =>
-      this.assignments.ensureUpcomingFlights(manager, contractor.id),
+      ContractorAssignmentService.ensureUpcomingFlights(manager, contractor.id),
     );
-    await this.dataSource.transaction((manager) =>
-      this.assignments.reassignMissedPostalItems(manager, contractor.id),
-    );
+    await this.assignments.synchronize(contractor.id);
     const now = new Date();
     const end = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1),
@@ -893,7 +890,7 @@ export class ContractorsService {
     next: 'in_transit' | 'completed',
   ) {
     const contractor = await this.requireContractor(userId);
-    return this.dataSource.transaction(async (manager) => {
+    const items = await this.dataSource.transaction(async (manager) => {
       const flight = await this.lockOwnedFlight(
         manager,
         contractor.id,
@@ -993,8 +990,10 @@ export class ContractorsService {
           readAt: null,
         });
       }
-      return { flightId, status: next, updatedPostalItems: items.length };
+      return items;
     });
+    if (next === 'completed') await this.assignments.sendArrivalEmails(items);
+    return { flightId, status: next, updatedPostalItems: items.length };
   }
 
   private async requireContractor(userId: string): Promise<Contractor> {

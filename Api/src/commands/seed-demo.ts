@@ -422,7 +422,6 @@ async function createUser(
     phone,
     address,
     officeId,
-    emailVerifiedAt: registeredAt,
     createdAt: registeredAt,
     updatedAt: registeredAt,
   };
@@ -747,7 +746,7 @@ async function seedCarriers(
       approvedBy: admin.id,
       createdAt: reviewedAt,
     });
-    await new ContractorAssignmentService().ensureUpcomingFlights(manager, id);
+    await ContractorAssignmentService.ensureUpcomingFlights(manager, id);
     carriers.set(index, contractor);
   }
   return carriers;

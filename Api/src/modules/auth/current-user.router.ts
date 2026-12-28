@@ -28,7 +28,6 @@ export function createCurrentUserRouter(
     response.json({
       id: request.user.id,
       email: request.user.email,
-      emailVerified: request.user.emailVerified,
       role: request.user.role,
       fullName: request.user.fullName,
       address: request.user.address,

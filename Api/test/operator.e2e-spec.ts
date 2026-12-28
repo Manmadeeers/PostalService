@@ -86,7 +86,6 @@ describe('operator postal item workflow', () => {
       {
         email: emails.sender,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'client',
         fullName: 'Workflow Sender',
         address: '1 Workflow Street',
@@ -96,7 +95,6 @@ describe('operator postal item workflow', () => {
       {
         email: emails.recipient,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'client',
         fullName: 'Workflow Recipient',
         address: '2 Workflow Street',
@@ -106,7 +104,6 @@ describe('operator postal item workflow', () => {
       {
         email: emails.originOperator,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'operator',
         fullName: 'Origin Operator',
         address: null,
@@ -116,7 +113,6 @@ describe('operator postal item workflow', () => {
       {
         email: emails.destinationOperator,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'operator',
         fullName: 'Destination Operator',
         address: null,
@@ -126,7 +122,6 @@ describe('operator postal item workflow', () => {
       {
         email: emails.otherOperator,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'operator',
         fullName: 'Other Operator',
         address: null,
@@ -136,7 +131,6 @@ describe('operator postal item workflow', () => {
       {
         email: emails.unassignedOperator,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'operator',
         fullName: 'Unassigned Operator',
         address: null,
@@ -146,7 +140,6 @@ describe('operator postal item workflow', () => {
       {
         email: emails.admin,
         passwordHash,
-        emailVerifiedAt: new Date(),
         role: 'admin',
         fullName: 'Operator Administrator',
         address: null,

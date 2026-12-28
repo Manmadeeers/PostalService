@@ -210,9 +210,6 @@ export function AdminUsersPanel({
               </header>
               <div className="admin-card-meta">
                 <span>
-                  {t(user.emailVerified ? "Verified email" : "Email pending")}
-                </span>
-                <span>
                   {t("Joined {date}", {
                     date: new Date(user.createdAt).toLocaleDateString(
                       language === "ru" ? "ru-RU" : "en-GB",

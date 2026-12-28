@@ -12,8 +12,8 @@ import { AddWarehouses1796100000000 } from './migrations/1796100000000-AddWareho
 import { AddWarehousePostalWorkflow1796200000000 } from './migrations/1796200000000-AddWarehousePostalWorkflow.js';
 import { EnforceOneWarehousePerCity1796300000000 } from './migrations/1796300000000-EnforceOneWarehousePerCity.js';
 import { AllowZeroDistanceTariff1796400000000 } from './migrations/1796400000000-AllowZeroDistanceTariff.js';
+import { RemoveEmailConfirmation1796500000000 } from './migrations/1796500000000-RemoveEmailConfirmation.js';
 import { AuthSessionSchema } from './schemas/auth-session.schema.js';
-import { EmailVerificationTokenSchema } from './schemas/email-verification-token.schema.js';
 import { PasswordResetTokenSchema } from './schemas/password-reset-token.schema.js';
 import { PostOfficeSchema } from './schemas/post-office.schema.js';
 import { PostalItemEventSchema } from './schemas/postal-item-event.schema.js';
@@ -40,7 +40,6 @@ const AppDataSource = new DataSource({
   entities: [
     UserSchema,
     AuthSessionSchema,
-    EmailVerificationTokenSchema,
     PasswordResetTokenSchema,
     PostOfficeSchema,
     PostalItemTypeSchema,
@@ -69,6 +68,7 @@ const AppDataSource = new DataSource({
     AddWarehousePostalWorkflow1796200000000,
     EnforceOneWarehousePerCity1796300000000,
     AllowZeroDistanceTariff1796400000000,
+    RemoveEmailConfirmation1796500000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   migrationsRun: false,

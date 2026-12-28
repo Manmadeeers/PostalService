@@ -4,17 +4,16 @@ import { Button } from "../components/Button";
 import { FormFooter, FormHeader } from "../components/AuthShell";
 import { Feedback } from "../components/Feedback";
 import { FormField } from "../components/FormField";
-import { ApiError, getErrorMessage } from "../lib/api";
+import { getErrorMessage } from "../lib/api";
 import { AppLink, navigate } from "../lib/navigation";
 import { useI18n } from "../i18n/I18nContext";
 
-export function LoginPage() {
+export function LoginPage({ registered }: { registered: boolean }) {
   const { t } = useI18n();
   const { login, user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [unverified, setUnverified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -24,15 +23,11 @@ export function LoginPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    setUnverified(false);
     setSubmitting(true);
     try {
       await login(email, password);
       navigate("/account", { replace: true });
     } catch (caught) {
-      setUnverified(
-        caught instanceof ApiError && caught.code === "EMAIL_NOT_VERIFIED",
-      );
       setError(t(getErrorMessage(caught)));
     } finally {
       setSubmitting(false);
@@ -48,19 +43,10 @@ export function LoginPage() {
       />
 
       <form className="auth-form" onSubmit={submit} noValidate>
-        {error && (
-          <Feedback tone="error">
-            <p>{error}</p>
-            {unverified && (
-              <AppLink
-                to={`/verify-email?email=${encodeURIComponent(email)}`}
-                className="inline-link"
-              >
-                {t("Send a new verification email")}
-              </AppLink>
-            )}
-          </Feedback>
+        {registered && !error && (
+          <Feedback tone="success">{t("Account created. Sign in with your email and password.")}</Feedback>
         )}
+        {error && <Feedback tone="error">{error}</Feedback>}
         <FormField
           label="Email address"
           icon="mail"

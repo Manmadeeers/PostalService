@@ -79,7 +79,6 @@ export function createAuthenticationMiddleware(
     request.user = {
       id: user.id,
       email: user.email,
-      emailVerified: user.emailVerifiedAt !== null,
       role: user.role,
       fullName: user.fullName,
       address: user.address,

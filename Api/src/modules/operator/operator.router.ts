@@ -23,7 +23,7 @@ export function createOperatorRouter(
 ): Router {
   const router = Router();
   const operatorService = new OperatorService(dataSource, mailService);
-  const postalItemsService = new PostalItemsService(dataSource);
+  const postalItemsService = new PostalItemsService(dataSource, mailService);
   const authenticate = createAuthenticationMiddleware(dataSource, environment);
 
   router.use(authenticate, requireRole('operator', 'warehouse_operator'));

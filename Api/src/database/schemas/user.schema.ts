@@ -21,7 +21,6 @@ export interface User {
   id: string;
   email: string;
   passwordHash: string;
-  emailVerifiedAt: Date | null;
   role: UserRole;
   fullName: string | null;
   address: string | null;
@@ -48,11 +47,6 @@ export const UserSchema = new EntitySchema<User>({
       type: 'varchar',
       length: 255,
       select: false,
-    },
-    emailVerifiedAt: {
-      name: 'email_verified_at',
-      type: 'timestamptz',
-      nullable: true,
     },
     role: {
       type: 'varchar',

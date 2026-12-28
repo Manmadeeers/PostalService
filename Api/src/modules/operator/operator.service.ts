@@ -116,14 +116,16 @@ interface StatusNotification {
 }
 
 export class OperatorService {
-  private readonly assignments = new ContractorAssignmentService();
+  private readonly assignments: ContractorAssignmentService;
   constructor(
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
-  ) {}
+  ) {
+    this.assignments = new ContractorAssignmentService(dataSource, mailService);
+  }
 
   async dashboard(operator: RequestUser) {
-    await this.synchronizeCarrierAssignments();
+    await this.assignments.synchronize();
     const officeId = this.requireOffice(operator);
     const office = await this.dataSource
       .getRepository(PostOfficeSchema)
@@ -226,7 +228,7 @@ export class OperatorService {
   }
 
   async list(operator: RequestUser, filters: OperatorPostalItemListQuery) {
-    await this.synchronizeCarrierAssignments();
+    await this.assignments.synchronize();
     const officeId = this.requireOffice(operator);
     const query = this.applyOfficeVisibility(this.createItemQuery(), operator);
 
@@ -301,7 +303,7 @@ export class OperatorService {
   }
 
   async get(operator: RequestUser, itemId: string) {
-    await this.synchronizeCarrierAssignments();
+    await this.assignments.synchronize();
     this.requireOffice(operator);
     const row = await this.applyOfficeVisibility(
       this.createItemQuery().where('item.id = :itemId', { itemId }),
@@ -935,12 +937,6 @@ export class OperatorService {
       );
     }
     return operator.officeId;
-  }
-
-  private async synchronizeCarrierAssignments(): Promise<void> {
-    await this.dataSource.transaction((manager) =>
-      this.assignments.reassignMissedPostalItems(manager),
-    );
   }
 
   private itemNotFound() {

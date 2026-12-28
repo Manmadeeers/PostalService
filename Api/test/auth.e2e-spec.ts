@@ -15,7 +15,6 @@ interface AuthResponse {
   user: {
     id: string;
     email: string;
-    emailVerified: boolean;
     role: 'client' | 'admin';
     fullName: string | null;
     address: string | null;
@@ -49,7 +48,7 @@ describe('authentication workflow', () => {
     await AppDataSource.destroy();
   });
 
-  it('registers, verifies, authenticates, and secures password recovery', async () => {
+  it('registers, authenticates immediately, and secures password recovery', async () => {
     const app = createApp({
       dataSource: AppDataSource,
       environment,
@@ -75,14 +74,14 @@ describe('authentication workflow', () => {
 
     expect(registration.body.user).toMatchObject({
       email,
-      emailVerified: false,
       role: 'client',
       fullName: 'Test Client',
       address: '1 Postal Street',
       phone: '+375290000000',
     });
     expect(registration.body).not.toHaveProperty('accessToken');
-    expect(sentMail).toHaveLength(1);
+    expect(sentMail).toHaveLength(0);
+    expect(registration.body.user).not.toHaveProperty('emailVerified');
 
     const storedUser = await AppDataSource.getRepository(UserSchema)
       .createQueryBuilder('user')
@@ -103,33 +102,11 @@ describe('authentication workflow', () => {
       .send({ email, password })
       .expect(409);
 
+    await request(app).post('/auth/confirm-email').send({}).expect(404);
     await request(app)
-      .post('/auth/login')
-      .send({ email, password })
-      .expect(403);
-
-    const initialVerificationToken = getToken(sentMail[0]!, 'token');
-    const unknownVerificationResend = await request(app)
       .post('/auth/resend-verification-email')
-      .send({ email: `missing-${randomUUID()}@example.com` })
-      .expect(202);
-    const verificationResend = await request(app)
-      .post('/auth/resend-verification-email')
-      .send({ email })
-      .expect(202);
-    expect(verificationResend.body).toEqual(unknownVerificationResend.body);
-    expect(sentMail).toHaveLength(2);
-
-    const verificationToken = getToken(sentMail[1]!, 'token');
-    expect(verificationToken).not.toBe(initialVerificationToken);
-    await request(app)
-      .post('/auth/confirm-email')
-      .send({ token: initialVerificationToken })
-      .expect(400);
-    await request(app)
-      .post('/auth/confirm-email')
-      .send({ token: verificationToken })
-      .expect(200, { message: 'Email confirmed' });
+      .send({})
+      .expect(404);
 
     const firstLogin = await request(app)
       .post('/auth/login')
@@ -287,7 +264,6 @@ describe('authentication workflow', () => {
     const managedUser = await AppDataSource.getRepository(UserSchema).save({
       email: managedEmail,
       passwordHash: await hashPassword('managed account password'),
-      emailVerifiedAt: new Date(),
       role: 'client',
       fullName: 'Managed Client',
       address: null,
@@ -458,7 +434,6 @@ describe('authentication workflow', () => {
     const operatorId = createdOperator.body.operator.id as string;
     expect(createdOperator.body.operator).toMatchObject({
       email: operatorEmail,
-      emailVerified: true,
       role: 'operator',
       fullName: 'Managed Operator',
       officeId,
